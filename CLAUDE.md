@@ -41,7 +41,7 @@ One `main` runs on two machines:
 - A touchpad, a battery and power profiles; no NVIDIA.
 - None of the case hardware: a new helper stays quiet without its device, and nothing probes the networks a laptop
   joins (Lights did both until bb0e282).
-- Anything outside the repo a commit relies on (e.g. the nvim colorscheme in `~/.config/nvim` that reads `nvim.json`)
+- Anything outside the repo a commit relies on (e.g. the link `~/.config/nvim/colors/glyph.lua` → `config/nvim/colors/glyph.lua`)
   is named in the commit message, and the shell works without it.
 
 ## Also

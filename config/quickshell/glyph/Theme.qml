@@ -319,7 +319,7 @@ mkdir -p "$d" && { cat "$1" && printf '%s' "$2"; } > "$d/.rice.tmp" && mv -f "$d
             "sh", Quickshell.shellPath("term/vesktop.css"), css]);
     }
 
-    // local: Neovim through ~/.config/nvim/colors/glyph.lua, which reads this file and reloads on SIGUSR1 (its Signal
+    // local: Neovim through ~/.config/nvim/colors/glyph.lua (a link to config/nvim/colors/glyph.lua), which reads this file and reloads on SIGUSR1 (its Signal
     // autocmd; an nvim without it ignores the signal). The palette as it is, light included; mono — nothing (no id): the
     // scheme keeps its greys-only syntax
     FileView { id: nvimPal; path: Quickshell.env("HOME") + "/.config/demonshot/nvim.json"; blockWrites: true; printErrors: false }
