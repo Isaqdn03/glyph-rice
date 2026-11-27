@@ -140,6 +140,7 @@ ShellRoot {
     }
     Shortcut { name: "launcherArm"; description: "нажатие Super — сброс interrupt"; onPressed: shell.interrupted = false }
     Shortcut { name: "launcherInterrupt"; description: "Super+<key> — не открывать лаунчер"; onPressed: shell.interrupted = true }
+    Shortcut { name: "launcherOpen"; description: "launcher on press, no tap logic"; onPressed: launcher.toggle() } // local: Super+Space / grave in user.lua
     // Super+Space (алтарь у demonshot) — deck, дашборд снизу: лаунчер и так на тапе Super
     Shortcut { name: "altar"; description: "deck: дашборд снизу"; onPressed: deck.toggle() }
     Shortcut { name: "quick"; description: "быстрые настройки"; onPressed: quick.toggle() }
