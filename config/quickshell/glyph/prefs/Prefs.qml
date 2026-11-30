@@ -12,7 +12,7 @@ import qs.settings
 // настройки glyph: Super+I. Не форма, а предметы. Слева столбец слов Doto, как в меню питания, — выбранное крупно, с красной
 // точкой. Справа раздел вживую: дом — макет бенто 3 × 3, deck — экран с панелью у края, окна — рабочий стол с зазорами,
 // простой — шкала минут, по которой гаснет экран. Числа — кольца точек (тянуть по кругу, колесо), тумблеры — пилюли,
-// где выезжает белое. ↑↓ — разделы, Tab — по предметам, ←→ — менять, esc — закрыть.
+// где выезжает белое. ↑↓ — разделы, Tab — по предметам, ←→ — менять, ввод текста — поиск, esc — закрыть.
 // Всё сразу в деле: Theme.state (glyph.json) и Rules.store (rules.json, общий с demonshot) + нужный apply.
 // Зазоры/рамка/blur/тени — через Theme.apply: Rules.windows() вернул бы окнам вид demonshot
 PanelWindow {
@@ -20,10 +20,10 @@ PanelWindow {
 
     property int sel: 0
     signal wallRequested // обои — свой экран (wall/Walls), его открывает shell.qml
-    readonly property var sections: ["HOME", "DECK", "BAR", "LOOK", "STYLE", "WINDOWS", "DISPLAY", "AUDIO", "POWER", "INPUT", "IDLE", "SHELL", "LIGHTS"] // local: LIGHTS
+    readonly property var sections: ["HOME", "DECK", "BAR", "LOOK", "STYLE", "WINDOWS", "DISPLAY", "AUDIO", "POWER", "INPUT", "REGION", "APPS", "NOTIFICATIONS", "IDLE", "SHELL", "LIGHTS"] // local: LIGHTS
     readonly property string moves: "shift ←→ move · ↵ swap · del drop · drag"
     readonly property string rings: "drag round the rings · scroll"
-    readonly property var hints: [moves, moves, moves, "", "hover to preview · ↵ or click sets it", rings, "drag a screen to move it · " + rings, "click or ←→ a device", "↵ or click a mode", rings, "drag the marks", "", rings] // local: LIGHTS
+    readonly property var hints: [moves, moves, moves, "", "hover to preview · ↵ or click sets it", rings, "drag a screen to move it · " + rings, "click or ←→ a device", "↵ or click a mode", rings, "", "↵ or click selects an app", "", "drag the marks", "", rings] // local: LIGHTS
     readonly property var r: Rules.store
 
     // глифы видов дома, секций deck и трея бара
@@ -47,7 +47,10 @@ PanelWindow {
         stage.forceActiveFocus();
         Ddc.refresh(); // local: monitor buttons may have moved it
     }
-    function close() { shown = false; }
+    function close() {
+        search.visible = false;
+        shown = false;
+    }
     function toggle() { shown ? close() : open(); }
     function go(i) {
         sel = (i + sections.length) % sections.length;
@@ -142,7 +145,8 @@ PanelWindow {
         stdout: StdioCollector { onStreamFinished: root.shells = text.trim().split("\n").length }
     }
 
-    visible: t > 0
+    // Диалог polkit — обычное окно, ему нужны экран и клавиатура.
+    visible: t > 0 && !region.authorizing
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -164,10 +168,13 @@ PanelWindow {
         opacity: root.t
         focus: true
         Keys.onPressed: e => {
-            if (e.key === Qt.Key_Up || e.key === Qt.Key_K) root.go(root.sel - 1);
-            else if (e.key === Qt.Key_Down || e.key === Qt.Key_J) root.go(root.sel + 1);
+            if (e.key === Qt.Key_Up) root.go(root.sel - 1);
+            else if (e.key === Qt.Key_Down) root.go(root.sel + 1);
             else if (e.key === Qt.Key_Right && stage.activeFocus) stage.nextItemInFocusChain(true)?.forceActiveFocus();
             else if (e.key === Qt.Key_Escape) root.close();
+            else if (e.key === Qt.Key_F && e.modifiers === Qt.ControlModifier) search.open("");
+            else if (!(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))
+                     && /[^\s\x00-\x1f\x7f-\x9f]/.test(e.text)) search.open(e.text);
             else return;
             e.accepted = true;
         }
@@ -176,7 +183,7 @@ PanelWindow {
         Column {
             x: 150 - 30 * (1 - root.t)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 22
+            spacing: 15
             Repeater {
                 model: root.sections
                 Row {
@@ -195,7 +202,7 @@ PanelWindow {
                     }
                     Num {
                         text: word.modelData
-                        font.pixelSize: word.on ? 112 : 46
+                        font.pixelSize: word.on ? (word.modelData === "NOTIFICATIONS" ? 72 : 112) : 46
                         color: word.on ? Theme.fg : Theme.mute
                         Behavior on font.pixelSize { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                         Behavior on color { ColorAnimation { duration: Theme.t } }
@@ -211,6 +218,11 @@ PanelWindow {
             spacing: 34
             Lb { text: "↑↓ section" }
             Lb { text: "tab · ←→ change" }
+            Lb {
+                text: "type to search"
+                TapHandler { onTapped: search.open("") }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+            }
             Lb { visible: !!text; text: root.hints[root.sel] }
             Lb { text: "esc close"; TapHandler { onTapped: root.close() } }
         }
@@ -221,6 +233,16 @@ PanelWindow {
         Page {
             id: home
             k: 0
+            searchAliases: "виджеты рабочий стол"
+            searchItems: [
+                ["Widget layout", grid, "bento сетка раскладка"],
+                root.multi && ["Home screen", homeScreen, "monitor экран монитор"],
+                root.list("widgets").includes("cat") && ["Cat GIF", () => {
+                    home.cur = root.list("widgets").indexOf("cat");
+                    gifStrip.forceActiveFocus();
+                }, "кот анимация"],
+                ...homeTray.searchItems
+            ]
             caption: `home${root.multi ? ` · ${root.mon.toLowerCase()}${Theme.scr(root.mon, "home") ? "" : " · hidden there, display shows it"}` : ""}`
                 + ` · bento 3 × 3 · ${used} of 9 cells`
             readonly property var cells: root.pack(root.list("widgets"))
@@ -243,7 +265,7 @@ PanelWindow {
                 cur = root.move("widgets", i, hit ? hit.i : i < n ? n - 1 : n);
             }
 
-            Pick { visible: root.multi; label: "screen"; opts: root.names.map(n => n.toLowerCase()); cur: root.names.indexOf(root.mon); onPicked: i => root.pickMon = root.names[i] }
+            Pick { id: homeScreen; visible: root.multi; label: "screen"; opts: root.names.map(n => n.toLowerCase()); cur: root.names.indexOf(root.mon); onPicked: i => root.pickMon = root.names[i] }
 
             Row {
                 spacing: 60
@@ -357,6 +379,7 @@ PanelWindow {
             }
 
             Tray {
+                id: homeTray
                 ids: Object.keys(Theme.kinds)
                 icons: root.icons
                 used: root.list("widgets")
@@ -371,6 +394,13 @@ PanelWindow {
         Page {
             id: deck
             k: 1
+            searchAliases: "панель"
+            searchItems: [
+                ["Deck layout", strip, "sections bottom edge раскладка секции панели"],
+                ["Deck hover", deckHover, "bottom edge наведение"],
+                ["Quick settings hover", quickHover, "right edge быстрые настройки наведение"],
+                ...deckTray.searchItems
+            ]
             caption: `deck · ${Theme.state.deck.length} of ${Theme.decks.length} sections · bottom edge`
             property int cur: 0
             // тянут секцию from (-1 — никого): dx — сдвиг курсора в px макета, at — где она в полосе, to — куда встанет
@@ -486,13 +516,14 @@ PanelWindow {
 
                 Column {
                     spacing: 14
-                    Toggle { width: 200; text: "deck · hover"; on: Theme.state.deckHover; onFlip: Theme.state.deckHover = !Theme.state.deckHover }
-                    Toggle { width: 200; text: "quick · hover"; on: Theme.state.quickHover; onFlip: Theme.state.quickHover = !Theme.state.quickHover }
+                    Toggle { id: deckHover; width: 200; text: "deck · hover"; on: Theme.state.deckHover; onFlip: Theme.state.deckHover = !Theme.state.deckHover }
+                    Toggle { id: quickHover; width: 200; text: "quick · hover"; on: Theme.state.quickHover; onFlip: Theme.state.quickHover = !Theme.state.quickHover }
                     Lb { topPadding: 6; text: "bottom edge · right edge"; px: 10 }
                 }
             }
 
             Tray {
+                id: deckTray
                 ids: Theme.decks
                 icons: root.icons
                 used: Theme.state.deck
@@ -505,6 +536,13 @@ PanelWindow {
         Page {
             id: bar
             k: 2
+            searchAliases: "панель строка состояния"
+            searchItems: [
+                ["Bar layout", col, "tray items раскладка трей"],
+                ["Bar position", edges, "top left edge край положение"],
+                ["Window title", windowTitle, "заголовок окна"],
+                ...barTray.searchItems
+            ]
             caption: `bar · ${Theme.state.bar.length} of ${Theme.bars.length} in the tray · ${onTop ? "top" : "left"} edge`
             readonly property bool onTop: Theme.state.barAt === "top"
             readonly property real step: onTop ? 104 : 68 // слот вдоль бара
@@ -653,7 +691,7 @@ PanelWindow {
                         }
                     }
                     Item { width: 1; height: 12 }
-                    Toggle { width: 200; text: "window title"; on: Theme.state.barTitle; onFlip: Theme.state.barTitle = !Theme.state.barTitle }
+                    Toggle { id: windowTitle; width: 200; text: "window title"; on: Theme.state.barTitle; onFlip: Theme.state.barTitle = !Theme.state.barTitle }
                     Lb { topPadding: 6; text: bar.onTop ? "left of the clock" : "above the clock"; px: 10 }
                     // local: auto-hide per monitor, by model (bar/Bar.qml) — keeps static white off OLEDs
                     Lb { topPadding: 26; text: "auto-hide" }
@@ -674,6 +712,7 @@ PanelWindow {
             }
 
             Tray {
+                id: barTray
                 ids: Theme.bars
                 icons: root.icons
                 used: Theme.state.bar
@@ -685,6 +724,17 @@ PanelWindow {
         Page {
             id: look
             k: 3
+            searchAliases: "оформление внешний вид"
+            searchItems: [
+                ["Light theme", light, "dark светлая темная тема"],
+                ["Dot grid", gridToggle, "dots точки сетка"],
+                ["Orb", orb, "circle круг"],
+                ["24 hours", clockFormat, "clock time format 12 am pm время часы формат"],
+                ["Blink", blink, "clock colon мигание часы"],
+                ["Edges", glyphEdges, "volume progress полосы громкость прогресс"],
+                ["Wallpaper", wallpaper, "background обои фон"],
+                ["Name", name, "greeting приветствие имя"]
+            ]
             caption: "look · the home screen, live"
             property bool dim: false // двоеточие погасло
             Timer { running: look.visible && root.visible && Theme.state.blink; interval: 500; repeat: true; onTriggered: look.dim = !look.dim }
@@ -721,14 +771,15 @@ PanelWindow {
 
                 Column {
                     spacing: 14
-                    Toggle { width: 200; text: "light"; on: Theme.light; onFlip: Theme.setLight(!Theme.light) }
-                    Toggle { width: 200; text: "dot grid"; on: Theme.state.grid; onFlip: Theme.state.grid = !Theme.state.grid }
-                    Toggle { width: 200; text: "orb"; on: Theme.state.orb; onFlip: Theme.state.orb = !Theme.state.orb }
-                    Toggle { width: 200; text: "24 hours"; on: Theme.state.clock24; onFlip: Theme.state.clock24 = !Theme.state.clock24 }
-                    Toggle { width: 200; text: "blink"; on: Theme.state.blink; onFlip: Theme.state.blink = !Theme.state.blink }
-                    Toggle { width: 200; text: "edges"; on: Theme.state.edges; onFlip: Theme.state.edges = !Theme.state.edges }
+                    Toggle { id: light; width: 200; text: "light"; on: Theme.light; onFlip: Theme.setLight(!Theme.light) }
+                    Toggle { id: gridToggle; width: 200; text: "dot grid"; on: Theme.state.grid; onFlip: Theme.state.grid = !Theme.state.grid }
+                    Toggle { id: orb; width: 200; text: "orb"; on: Theme.state.orb; onFlip: Theme.state.orb = !Theme.state.orb }
+                    Toggle { id: clockFormat; width: 200; text: "24 hours"; on: Theme.state.clock24; onFlip: Theme.state.clock24 = !Theme.state.clock24 }
+                    Toggle { id: blink; width: 200; text: "blink"; on: Theme.state.blink; onFlip: Theme.state.blink = !Theme.state.blink }
+                    Toggle { id: glyphEdges; width: 200; text: "edges"; on: Theme.state.edges; onFlip: Theme.state.edges = !Theme.state.edges }
                     Act {
                         icon: "\u{F02E9}"
+                        id: wallpaper
                         text: "wallpaper"
                         onHit: {
                             root.close();
@@ -803,6 +854,26 @@ PanelWindow {
         Page {
             id: tint
             k: 4
+            searchAliases: "цвета стиль"
+            searchItems: {
+                const items = [
+                    ["Color source", colorSource, "nothing wallpaper palette material you цвет палитра"],
+                    ["Theme", themeMode, "light dark светлая темная тема"],
+                    Theme.state.paint === "wall" && Theme.tones.length > 0
+                        && ["Color variant", () => variants.itemAt(0)?.forceActiveFocus(), "material you вариант"]
+                ];
+                const isPalette = Theme.state.paint === "scheme";
+                Theme.styles.slice(1, -1).forEach((block, index) => {
+                    block.items.forEach((item, i) => {
+                        items.push([item.name, () => {
+                            const swatches = isPalette ? paletteGroups.itemAt(index)?.swatches
+                                : block.head === "tones" ? tones : variants;
+                            swatches?.itemAt(i)?.forceActiveFocus();
+                        }, isPalette ? "palette палитра" : block.head]);
+                    });
+                });
+                return items;
+            }
             property Item hot: null // образец под курсором или в фокусе
             readonly property var p: hot?.item.pal ?? Theme.pal
             readonly property string src: Theme.state.paint === "scheme" ? (Theme.pal.group === "more" ? "" : Theme.pal.group + " ") + Theme.pal.name
@@ -819,12 +890,13 @@ PanelWindow {
             Row {
                 spacing: 24
                 Pick {
+                    id: colorSource
                     label: "from"
                     opts: ["nothing", "wall", "palette"]
                     cur: ["", "wall", "scheme"].indexOf(Theme.state.paint)
                     onPicked: i => Theme.state.paint = ["", "wall", "scheme"][i]
                 }
-                Pick { label: "theme"; opts: ["dark", "light"]; cur: Theme.light ? 1 : 0; onPicked: i => Theme.setLight(i === 1) }
+                Pick { id: themeMode; label: "theme"; opts: ["dark", "light"]; cur: Theme.light ? 1 : 0; onPicked: i => Theme.setLight(i === 1) }
             }
 
             // что у источника. Высота одна на все: Page по центру, и макет не прыгал бы при смене источника. ponytail: 300 — на
@@ -869,6 +941,7 @@ PanelWindow {
                             Lb { text: Theme.tones.length ? "tones · from the wallpaper" : "no colour in it · click it for another" }
                             Row {
                                 Repeater {
+                                    id: tones
                                     model: tint.block("tones").length
                                     Swatch { id: tw; item: tint.block("tones")[index] ?? ({ name: "" }); onPeekChanged: tint.peek(tw) }
                                 }
@@ -881,6 +954,7 @@ PanelWindow {
                         Lb { text: "variant · how much colour, like material you" }
                         Row {
                             Repeater {
+                                id: variants
                                 model: tint.block("variant").length
                                 Swatch { id: vw; item: tint.block("variant")[index] ?? ({ name: "" }); onPeekChanged: tint.peek(vw) }
                             }
@@ -892,15 +966,18 @@ PanelWindow {
                         width: 1040
                         spacing: 40
                         Repeater {
+                            id: paletteGroups
                             model: Theme.state.paint === "scheme" ? Theme.styles.length - 2 : 0
                             Column {
                                 id: sb
+                                property alias swatches: paletteSwatches
                                 required property int index
                                 readonly property var block: Theme.styles[index + 1] ?? ({ head: "", items: [] })
                                 spacing: 6
                                 Lb { text: sb.block.head }
                                 Row {
                                     Repeater {
+                                        id: paletteSwatches
                                         model: sb.block.items.length
                                         Swatch { id: pw; item: sb.block.items[index] ?? ({ name: "" }); onPeekChanged: tint.peek(pw) }
                                     }
@@ -915,6 +992,17 @@ PanelWindow {
         // ---- WINDOWS: рабочий стол с двумя окнами по живым значениям колец. Анимация окон — только если motion ----
         Page {
             k: 5
+            searchAliases: "окна hyprland"
+            searchItems: [
+                ["Blur", blur, "размытие"],
+                ["Shadow", shadow, "shadows тени"],
+                ["Motion", motion, "animation анимация"],
+                ["Gaps in", gIn, "inner spacing внутренние отступы"],
+                ["Gaps out", gOut, "outer spacing внешние отступы"],
+                ["Border", bord, "border width рамка обводка"],
+                ["Rounding", rnd, "window corners углы скругление"],
+                ["Panel corners", pan, "panels radius углы панелей"]
+            ]
             caption: `windows · hyprland · gaps ${gIn.v} / ${gOut.v} · border ${bord.v} · rounding ${rnd.v} · panels ${pan.v} %`
 
             Row {
@@ -966,9 +1054,9 @@ PanelWindow {
                 // ponytail: blur и тени в макете не видны (плоский чёрный) — только тумблеры
                 Column {
                     spacing: 14
-                    Toggle { width: 200; text: "blur"; on: root.r.blur; onFlip: { root.r.blur = !root.r.blur; Theme.apply(); } }
-                    Toggle { width: 200; text: "shadow"; on: root.r.shadow; onFlip: { root.r.shadow = !root.r.shadow; Theme.apply(); } }
-                    Toggle { width: 200; text: "motion"; on: root.r.motion; onFlip: { root.r.motion = !root.r.motion; Rules.motion(); } }
+                    Toggle { id: blur; width: 200; text: "blur"; on: root.r.blur; onFlip: { root.r.blur = !root.r.blur; Theme.apply(); } }
+                    Toggle { id: shadow; width: 200; text: "shadow"; on: root.r.shadow; onFlip: { root.r.shadow = !root.r.shadow; Theme.apply(); } }
+                    Toggle { id: motion; width: 200; text: "motion"; on: root.r.motion; onFlip: { root.r.motion = !root.r.motion; Rules.motion(); } }
                 }
 
                 // local: what stays on in game mode (Rules.store.game*). Off — game mode drops it; dnd — only auto game
@@ -999,8 +1087,26 @@ PanelWindow {
         Page {
             id: disp
             k: 6
+            searchAliases: "экран дисплей монитор"
+            searchItems: [
+                ["Monitor arrangement", map, "screen resolution logical pixels расположение разрешение " + root.names.join(" ")],
+                ["Scale", displayScale, "scaling масштаб"],
+                ["Refresh rate", refresh, "hz герцы герцовка частота обновления"],
+                ["Bar on this screen", screenBar, "панель на экране"],
+                ["Home on this screen", screenHome, "виджеты на экране"],
+                Object.keys(Rules.store.outs).length > 0 && ["Hypr config", resetOuts, "reset display сброс"],
+                ["Night light", nightLight, "blue light ночной свет"],
+                ["Warmth", warmth, "color temperature kelvin теплота цветовая температура"],
+                disp.backlightAvailable && ["Brightness", () => disp.focusBacklight(brightness), "backlight яркость подсветка"],
+                disp.backlightAvailable && ["Brightness step", () => disp.focusBacklight(brightnessStep), "шаг яркости"]
+            ]
             readonly property var m: Rules.mons.find(x => x.name === root.mon) ?? Rules.mon
             readonly property var w: Rules.want(m)
+            readonly property bool backlightAvailable: Sys.hasBri && root.names.includes(Rules.mon.name)
+            function focusBacklight(item) {
+                root.pickMon = Rules.mon.name;
+                item.forceActiveFocus();
+            }
             caption: `display · ${m.name.toLowerCase()} · ${m.w} × ${m.h} · ${m.hz} hz`
 
             Row {
@@ -1101,12 +1207,12 @@ PanelWindow {
                 }
                 // подсветка — у встроенного; внешние по DDC — нет (services/Backlight)
                 Column {
-                    visible: Sys.hasBri && disp.m.name === Rules.mon.name
+                    visible: disp.backlightAvailable && disp.m.name === Rules.mon.name
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 22
-                    Dial { anchors.horizontalCenter: parent.horizontalCenter; size: 300; n: 60; live: true; label: "brightness"; value: Math.round(Sys.bri * 100); onMoved: v => Sys.setBri(v / 100) }
+                    Dial { id: brightness; anchors.horizontalCenter: parent.horizontalCenter; size: 300; n: 60; live: true; label: "brightness"; value: Math.round(Sys.bri * 100); onMoved: v => Sys.setBri(v / 100) }
                     // шаг клавиш яркости: делений на шкалу (Backlight.steps)
-                    Pick { anchors.horizontalCenter: parent.horizontalCenter; label: "step"; opts: ["2.5%", "5%", "10%"]; cur: [40, 20, 10].indexOf(Theme.state.briSteps); onPicked: i => Theme.state.briSteps = [40, 20, 10][i] }
+                    Pick { id: brightnessStep; anchors.horizontalCenter: parent.horizontalCenter; label: "step"; opts: ["2.5%", "5%", "10%"]; cur: [40, 20, 10].indexOf(Theme.state.briSteps); onPicked: i => Theme.state.briSteps = [40, 20, 10][i] }
                 }
                 // local: the picked external's brightness over DDC (services/Ddc)
                 Dial {
@@ -1123,23 +1229,23 @@ PanelWindow {
             }
             Row {
                 spacing: 24
-                Pick { label: "scale"; opts: Rules.scales; cur: disp.w.scale ? Rules.scales.indexOf(String(disp.w.scale)) : 0; onPicked: i => Rules.set(disp.m.name, "scale", i ? +Rules.scales[i] : 0) }
+                Pick { id: displayScale; label: "scale"; opts: Rules.scales; cur: disp.w.scale ? Rules.scales.indexOf(String(disp.w.scale)) : 0; onPicked: i => Rules.set(disp.m.name, "scale", i ? +Rules.scales[i] : 0) }
                 // частот бывает и пять, и восемь (телевизор, 165 Гц) — уже сегменты, чтобы строка не ушла за край холста
-                Pick { label: "hz"; seg: Math.min(104, 416 / opts.length); opts: disp.m.rates.map(String); cur: disp.m.rates.indexOf(disp.w.refresh); onPicked: i => Rules.set(disp.m.name, "refresh", disp.m.rates[i]) }
+                Pick { id: refresh; label: "hz"; seg: Math.min(104, 416 / opts.length); opts: disp.m.rates.map(String); cur: disp.m.rates.indexOf(disp.w.refresh); onPicked: i => Rules.set(disp.m.name, "refresh", disp.m.rates[i]) }
             }
             // и на одном экране: бар сняли с ноутбука в доке, отстыковали — вернуть его можно только здесь
             Row {
                 spacing: 20
-                Toggle { text: "bar"; on: Theme.scr(root.mon, "bar"); onFlip: Theme.setScr(root.mon, "bar", !on) }
-                Toggle { text: "home"; on: Theme.scr(root.mon, "home"); onFlip: Theme.setScr(root.mon, "home", !on) }
+                Toggle { id: screenBar; text: "bar"; on: Theme.scr(root.mon, "bar"); onFlip: Theme.setScr(root.mon, "bar", !on) }
+                Toggle { id: screenHome; text: "home"; on: Theme.scr(root.mon, "home"); onFlip: Theme.setScr(root.mon, "home", !on) }
                 Lb { anchors.verticalCenter: parent.verticalCenter; leftPadding: 10; text: "on this screen · its widgets — in home" }
                 // свои места, масштаб и герцы внешних — забыть, снова как в конфиге hypr (Rules.forget)
-                Act { visible: Object.keys(Rules.store.outs).length > 0; icon: "\u{F0450}"; text: "hypr config"; onHit: Rules.forget() }
+                Act { id: resetOuts; visible: Object.keys(Rules.store.outs).length > 0; icon: "\u{F0450}"; text: "hypr config"; onHit: Rules.forget() }
             }
             Row {
                 spacing: 40
-                Toggle { anchors.verticalCenter: parent.verticalCenter; text: "night light"; on: Sys.night; onFlip: Sys.toggleNight() }
-                Dial { label: "warmth · k · all screens"; from: 2500; to: 6500; step: 100; value: root.r.warmth; onMoved: v => { root.r.warmth = v; if (root.r.night) Rules.night(); } }
+                Toggle { id: nightLight; anchors.verticalCenter: parent.verticalCenter; text: "night light"; on: Sys.night; onFlip: Sys.toggleNight() }
+                Dial { id: warmth; label: "warmth · k · all screens"; from: 2500; to: 6500; step: 100; value: root.r.warmth; onMoved: v => { root.r.warmth = v; if (root.r.night) Rules.night(); } }
             }
         }
 
@@ -1147,6 +1253,8 @@ PanelWindow {
         Page {
             id: audioPage
             k: 7
+            searchAliases: "звук аудио"
+            searchItems: aud.searchItems
             caption: aud.caption
             Audio { id: aud; live: audioPage.visible && root.shown }
         }
@@ -1155,11 +1263,19 @@ PanelWindow {
         // ultra — power saver и ещё 60 Гц, без анимаций, blur и теней поверх настроек ----
         Page {
             k: 8
+            searchAliases: "питание"
+            searchItems: [
+                ...Rules.modes.slice(0, Rules.modeCount).map((mode, index) => [
+                    mode.name, () => powerModes.itemAt(index)?.forceActiveFocus(),
+                    `power profile ${mode.what} ${["ультра экономия", "экономия", "баланс", "производительность"][index]}`
+                ])
+            ]
             caption: `power · ${Rules.modes[Rules.mode].what} · ${Rules.hz} hz`
 
             Row {
                 spacing: 32
                 Repeater {
+                    id: powerModes
                     model: Rules.modes.slice(0, Rules.modeCount)
                     Rectangle {
                         id: pc
@@ -1198,6 +1314,18 @@ PanelWindow {
         Page {
             id: inp
             k: 9
+            searchAliases: "ввод"
+            searchItems: [
+                ["Repeat delay", delay, "keyboard key repeat задержка повтора клавиш"],
+                ["Repeat rate", rate, "keyboard key repeat частота повтора клавиш"],
+                ["Scroll speed", scrollSpeed, "touchpad mouse прокрутка скорость"],
+                ["Pointer speed", pointerSpeed, "sensitivity mouse чувствительность мышь курсор"],
+                ["Natural scroll", naturalScroll, "touchpad reverse прокрутка естественная"],
+                ["Tap to click", tapToClick, "touchpad касание тачпад"],
+                ["Off while typing", typingOff, "disable touchpad отключить тачпад при наборе"],
+                ["Flat acceleration", flatAccel, "mouse pointer acceleration ускорение мыши"],
+                ["Layout switch", layoutSwitch, "keyboard layout language раскладка клавиатура язык"]
+            ]
             caption: "input · keyboard · touchpad"
             property int n: 0 // сколько «напечатано»; 0 — клавиша отпущена
             Timer {
@@ -1240,23 +1368,59 @@ PanelWindow {
                 spacing: 40
                 Dial { id: delay; label: "delay · ms"; from: 150; to: 600; step: 10; value: root.r.repeatDelay; onMoved: v => { root.r.repeatDelay = v; Rules.input(); } }
                 Dial { id: rate; label: "rate · /s"; from: 10; to: 60; value: root.r.repeatRate; onMoved: v => { root.r.repeatRate = v; Rules.input(); } }
-                Dial { label: "scroll · %"; from: 10; to: 100; step: 5; value: root.r.scroll; onMoved: v => { root.r.scroll = v; Rules.input(); } }
-                Dial { label: "pointer"; from: -100; to: 100; step: 5; value: root.r.sens; onMoved: v => { root.r.sens = v; Rules.input(); } }
+                Dial { id: scrollSpeed; label: "scroll · %"; from: 10; to: 100; step: 5; value: root.r.scroll; onMoved: v => { root.r.scroll = v; Rules.input(); } }
+                Dial { id: pointerSpeed; label: "pointer"; from: -100; to: 100; step: 5; value: root.r.sens; onMoved: v => { root.r.sens = v; Rules.input(); } }
             }
             Row {
                 spacing: 20
-                Toggle { text: "natural scroll"; on: root.r.natural; onFlip: { root.r.natural = !root.r.natural; Rules.input(); } }
-                Toggle { text: "tap to click"; on: root.r.tap; onFlip: { root.r.tap = !root.r.tap; Rules.input(); } }
-                Toggle { text: "off while typing"; on: root.r.typingOff; onFlip: { root.r.typingOff = !root.r.typingOff; Rules.input(); } }
-                Toggle { text: "flat accel"; on: root.r.flat; onFlip: { root.r.flat = !root.r.flat; Rules.input(); } }
+                Toggle { id: naturalScroll; text: "natural scroll"; on: root.r.natural; onFlip: { root.r.natural = !root.r.natural; Rules.input(); } }
+                Toggle { id: tapToClick; text: "tap to click"; on: root.r.tap; onFlip: { root.r.tap = !root.r.tap; Rules.input(); } }
+                Toggle { id: typingOff; text: "off while typing"; on: root.r.typingOff; onFlip: { root.r.typingOff = !root.r.typingOff; Rules.input(); } }
+                Toggle { id: flatAccel; text: "flat accel"; on: root.r.flat; onFlip: { root.r.flat = !root.r.flat; Rules.input(); } }
             }
-            Pick { label: "layout switch"; opts: Rules.switches.map(s => s[0]); cur: root.r.kbSwitch; onPicked: i => { root.r.kbSwitch = i; Rules.input(); } }
+            Pick { id: layoutSwitch; label: "layout switch"; opts: Rules.switches.map(s => s[0]); cur: root.r.kbSwitch; onPicked: i => { root.r.kbSwitch = i; Rules.input(); } }
+        }
+
+        Page {
+            k: 10
+            searchAliases: "region language locale time timezone weather keyboard регион язык локаль время часовой пояс погода город раскладки"
+            searchItems: region.searchItems
+            caption: "region · time · weather · keyboard"
+            RegionPrefs {
+                id: region
+                active: root.shown && parent.visible
+                onSystemChangeFinished: if (root.shown) stage.forceActiveFocus()
+            }
+        }
+
+        Page {
+            k: 11
+            searchAliases: "приложения"
+            searchItems: appsPrefs.searchItems
+            caption: "default apps"
+            AppPrefs { id: appsPrefs; active: root.shown && parent.visible }
+        }
+
+        Page {
+            k: 12
+            searchAliases: "уведомления"
+            searchItems: noticePrefs.searchItems
+            caption: "notifications"
+            NoticePrefs { id: noticePrefs; active: root.shown && parent.visible }
         }
 
         // ---- IDLE: шкала минут без ввода. Точки тускнеют на каждом событии: бодр → заперт → экран погас → спит.
         // Метки тянутся вдоль, правее 60 — never ----
         Page {
-            k: 10
+            k: 13
+            searchAliases: "простой бездействие"
+            searchItems: [
+                ["Lock", lk, "timeout idle блокировка"],
+                ["Screen off", dpms, "dpms display off экран выключение"],
+                ["Sleep", zz, "timeout suspend сон"],
+                Rules.canHibernate && ["Sleep into", sleepMode, "suspend hibernate режим сна гибернация"],
+                ["Caffeine", caffeine, "stay awake inhibit keep screen on кофеин не засыпать"]
+            ]
             caption: "idle · minutes without input · hypridle"
 
             Item {
@@ -1304,14 +1468,19 @@ PanelWindow {
             }
             Row {
                 spacing: 24
-                Pick { label: "sleep into"; visible: Rules.canHibernate; opts: ["suspend", "hibernate"]; cur: root.r.hibernate ? 1 : 0; onPicked: i => { root.r.hibernate = i === 1; Rules.idle(); } }
-                Toggle { text: "caffeine"; on: Sys.caffeine; onFlip: Sys.caffeine = !Sys.caffeine }
+                Pick { id: sleepMode; label: "sleep into"; visible: Rules.canHibernate; opts: ["suspend", "hibernate"]; cur: root.r.hibernate ? 1 : 0; onPicked: i => { root.r.hibernate = i === 1; Rules.idle(); } }
+                Toggle { id: caffeine; text: "caffeine"; on: Sys.caffeine; onFlip: Sys.caffeine = !Sys.caffeine }
             }
         }
 
         // ---- SHELL: знак райса и имя живого шелла; переключатель — приложение Rice ----
         Page {
-            k: 11
+            k: 14
+            searchAliases: "оболочка"
+            searchItems: [
+                root.shells > 1 && ["Switch shell", switchShell, "rice сменить оболочку"],
+                ["Reload", reloadShell, "quickshell перезагрузить обновить"]
+            ]
             caption: "shell · quickshell"
 
             Row {
@@ -1335,29 +1504,44 @@ PanelWindow {
                 Act {
                     visible: root.shells > 1
                     icon: "\u{F04E1}"
+                    id: switchShell
                     text: "switch shell"
                     onHit: {
                         root.close();
                         Quickshell.execDetached(["qs", "-c", "rice"]);
                     }
                 }
-                Act { icon: "\u{F0450}"; text: "reload"; onHit: Quickshell.reload(false) }
-                Toggle { text: "do not disturb"; on: Theme.state.dnd; onFlip: Theme.state.dnd = !Theme.state.dnd }
+                Act { id: reloadShell; icon: "\u{F0450}"; text: "reload"; onHit: Quickshell.reload(false) }
             }
         }
 
         // local: LIGHTS — the case RGB: level, on/off, colour, dark at night / in a game (prefs/Lights, services/Rgb)
         Page {
-            k: 12
+            k: 15 // local: after upstream's REGION/APPS/NOTIFICATIONS
             caption: lights.caption
             Lights { id: lights }
         }
+    }
+
+    PrefsSearch {
+        id: search
+        sections: root.sections
+        pages: Array.from(stage.children).filter(item => item.searchItems !== undefined)
+        onPicked: entry => {
+            root.go(entry.index);
+            const target = entry.target;
+            if (typeof target === "function") target();
+            else if (target?.visible && target.enabled) target.forceActiveFocus();
+        }
+        onDismissed: stage.forceActiveFocus()
     }
 
     // раздел справа: виден только выбранный (Tab ходит лишь по видимым), появляется снизу вверх
     component Page: Column {
         required property int k
         property string caption
+        property string searchAliases
+        property var searchItems: []
         x: 800
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: visible ? 0 : 24

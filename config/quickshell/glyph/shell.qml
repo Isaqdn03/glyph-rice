@@ -13,6 +13,7 @@ import "deck"
 import "glyph"
 import "home"
 import "launcher"
+import "note"
 import "power"
 import "prefs"
 import "quick"
@@ -30,17 +31,23 @@ ShellRoot {
     id: shell
 
     Launcher { id: launcher }
-    Quick { id: quick; onPowerRequested: power.open(); onSettingsRequested: prefs.open() }
+    Quick {
+        id: quick
+        onPowerRequested: power.open()
+        onSettingsRequested: prefs.open()
+        onPortalRequested: vpn.requestSignIn()
+    }
     Power { id: power }
     Console { id: prefs; onWallRequested: walls.open() } // local: prefs as a console (prefs/Console.qml); Prefs.qml stays, unused
     Glyph {}
     Buds {}
     Cal { id: cal }
     Clip { id: clip }
+    Note { id: note }
     Charms { id: charms }
     Deck { id: deck }
     Shot { id: shot }
-    Vpn { id: vpn }
+    Vpn { id: vpn; wifiNetwork: quick.net }
     Walls { id: walls }
     Agents { id: agents } // local: Super+U agent usage card
     Top { id: top } // local: Super+B process manager (top/Top.qml)
@@ -134,31 +141,33 @@ ShellRoot {
     property bool interrupted: false
     Shortcut {
         name: "launcher"
-        description: "лаунчер (тап Super)"
+        description: "launcher (tap Super)"
         onReleased: {
             if (!shell.interrupted) launcher.toggle();
             shell.interrupted = false;
         }
     }
-    Shortcut { name: "launcherArm"; description: "нажатие Super — сброс interrupt"; onPressed: shell.interrupted = false }
-    Shortcut { name: "launcherInterrupt"; description: "Super+<key> — не открывать лаунчер"; onPressed: shell.interrupted = true }
+    Shortcut { name: "launcherArm"; description: "Super pressed — reset interrupt"; onPressed: shell.interrupted = false }
+    Shortcut { name: "launcherInterrupt"; description: "Super+<key> — don't open the launcher"; onPressed: shell.interrupted = true }
     Shortcut { name: "launcherOpen"; description: "launcher on press, no tap logic"; onPressed: launcher.toggle() } // local: Super+Space / grave in user.lua
     // Super+Space (алтарь у demonshot) — deck, дашборд снизу: лаунчер и так на тапе Super
-    Shortcut { name: "altar"; description: "deck: дашборд снизу"; onPressed: deck.toggle() }
-    Shortcut { name: "quick"; description: "быстрые настройки"; onPressed: quick.toggle() }
-    Shortcut { name: "ward"; description: "быстрые настройки"; onPressed: quick.toggle() } // Super+N у demonshot — те же тумблеры
-    Shortcut { name: "settings"; description: "настройки"; onPressed: prefs.toggle() }
-    Shortcut { name: "power"; description: "меню питания"; onPressed: power.visible ? power.close() : power.open() }
-    Shortcut { name: "shot"; description: "скриншот"; onPressed: shot.open() }
+    Shortcut { name: "altar"; description: "deck: bottom dashboard"; onPressed: deck.toggle() }
+    Shortcut { name: "quick"; description: "quick settings"; onPressed: quick.toggle() }
+    Shortcut { name: "ward"; description: "quick settings"; onPressed: quick.toggle() } // Super+N у demonshot — те же тумблеры
+    Shortcut { name: "settings"; description: "settings"; onPressed: prefs.toggle() }
+    Shortcut { name: "keyboardLocks"; description: "refresh Caps Lock and Num Lock"; onReleased: Sys.refreshKeyboard() }
+    Shortcut { name: "power"; description: "power menu"; onPressed: power.visible ? power.close() : power.open() }
+    Shortcut { name: "shot"; description: "screenshot"; onPressed: shot.open() }
     Shortcut { name: "pact"; description: "vpn: clash verge"; onPressed: vpn.toggle() }
-    Shortcut { name: "clip"; description: "буфер обмена"; onPressed: clip.toggle() }
-    Shortcut { name: "charms"; description: "эмодзи, каомодзи, символы"; onPressed: charms.toggle() }
-    Shortcut { name: "wall"; description: "обои"; onPressed: walls.toggle() }
+    Shortcut { name: "clip"; description: "clipboard"; onPressed: clip.toggle() }
+    Shortcut { name: "note"; description: "quick note"; onPressed: note.toggle() }
+    Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: charms.toggle() }
+    Shortcut { name: "wall"; description: "wallpapers"; onPressed: walls.toggle() }
     Shortcut { name: "agents"; description: "agent usage: claude, codex"; onPressed: agents.toggle() } // local
     Shortcut { name: "top"; description: "processes"; onPressed: top.toggle() } // local
     property int barPeeks: 0 // local: auto-hidden bar on the focused monitor, in or out (bar/Bar.qml)
     Shortcut { name: "bar"; description: "peek the auto-hidden bar"; onPressed: shell.barPeeks++ } // local
-    Shortcut { name: "game"; description: "игровой режим"; onPressed: Rules.store.game = !Rules.store.game }
+    Shortcut { name: "game"; description: "game mode"; onPressed: Rules.store.game = !Rules.store.game }
 
     component Shortcut: GlobalShortcut { appid: "shell" }
 }

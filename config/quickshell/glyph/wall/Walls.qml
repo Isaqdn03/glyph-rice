@@ -11,17 +11,14 @@ import "../prefs"
 // обои: Super+Shift+W или настройки → look. Не сетка картинок — экран целиком и есть превью: выбранная собирается точками
 // волной от ленты внизу. Лента — круги-миниатюры точками, выбранная по центру в кольце (оно горит долей пути по коллекции),
 // под живой сейчас — красная точка. Первый круг — NOTHING: без картинки, только сетка и шар.
-// ←→ / колесо — листать, tab — вид (точки / фото), c — тон (серый / цвет), ↑↓ — шаг точек, shift ↑↓ — яркость, ↵ или клик по
+// ←→ / колесо — листать, tab — вид (точки / цветные точки / серое фото / цвет), ↑↓ — шаг точек, m — бит (local:), shift ↑↓ — яркость, ↵ или клик по
 // выбранной — поставить, esc — как было. Картинки — из Theme.state.wallDir, копии под экран — в Theme.wallCache (один раз)
 PanelWindow {
     id: root
 
     readonly property string dir: Theme.state.wallDir || Quickshell.env("HOME") + "/Pictures/Wallpapers"
-    // local: look and tone are separate, so dots can be in color too. Stored as wallLook 0 dots, 1 grey photo,
-    // 2 color photo, 3 color dots (0-2 as upstream)
-    readonly property bool dotted: look === 0 || look === 3
-    readonly property bool colored: look >= 2
-    function setLook(d, c) { look = d ? (c ? 3 : 0) : (c ? 2 : 1); }
+    readonly property var looks: ["dots", "vivid", "mono", "color"]
+    readonly property var order: [0, 3, 1, 2] // wallLook по местам в пилюле: vivid пришёл позже, старые номера в glyph.json те же
     // копии — в физических пикселях экрана, с запасом под обрезку
     readonly property string res: {
         const s = Quickshell.screens[0];
@@ -108,7 +105,8 @@ PanelWindow {
 
     // копии под экран. Свежие проверяет один bash без единого процесса на файл; нет или старше оригинала — magick, по три
     // сразу (png 8k съедает сотни МБ). Готовая — строкой в stdout. Пишем во временный и переносим: оборванный magick
-    // не оставит битую копию новее оригинала
+    // не оставит битую копию новее оригинала. Формат — по расширению: «png», внутри которого PostScript или svg, не уйдёт в
+    // ghostscript, а упадёт
     Process {
         id: scan
         command: ["bash", "-c", `shopt -s nullglob nocaseglob; mkdir -p "$2"; todo=()
@@ -116,7 +114,7 @@ for f in "$1"/*.{jpg,jpeg,png,webp}; do
     if [ "$2/\${f##*/}.jpg" -nt "$f" ]; then printf '%s\\n' "$f"; else todo+=("$f"); fi
 done
 [ \${#todo[@]} -eq 0 ] || printf '%s\\0' "\${todo[@]}" | xargs -0 -P 3 -I{} sh -c 'b=$(basename "$1")
-magick "$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv "$2/.$b.jpg" "$2/$b.jpg" && printf "%s\\n" "$1"' _ {} "$2" "$3"`,
+magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv "$2/.$b.jpg" "$2/$b.jpg" && printf "%s\\n" "$1"' _ {} "$2" "$3"`,
             "bash", root.dir, Theme.wallCache, root.res]
         stdout: SplitParser {
             onRead: f => {
@@ -148,8 +146,8 @@ magick "$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv "$2/.$b.j
             if (e.key === Qt.Key_Left || e.key === Qt.Key_H) root.go(-1);
             else if (e.key === Qt.Key_Right || e.key === Qt.Key_L) root.go(1);
             else if (e.key === Qt.Key_Home) root.pick = "";
-            else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) root.setLook(!root.dotted, root.colored); // local:
-            else if (e.key === Qt.Key_C) root.setLook(root.dotted, !root.colored); // local:
+            else if (e.key === Qt.Key_Tab) root.look = root.order[(root.order.indexOf(root.look) + 1) % 4];
+            else if (e.key === Qt.Key_Backtab) root.look = root.order[(root.order.indexOf(root.look) + 3) % 4];
             else if (e.key === Qt.Key_M) root.pulse = !root.pulse; // local:
             else if ((up || down) && e.modifiers & Qt.ShiftModifier) root.bright = Math.max(10, Math.min(100, root.bright + (up ? 5 : -5)));
             else if (up || down) root.pitch = Math.max(4, Math.min(32, root.pitch + (up ? 1 : -1)));
@@ -236,12 +234,10 @@ magick "$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv "$2/.$b.j
             y: 110
             spacing: 30
             Pick { visible: Quickshell.screens.length > 1; anchors.right: parent.right; label: "for"; opts: ["all", root.mon.toLowerCase()]; cur: root.own ? 1 : 0; onPicked: i => root.own = i === 1 }
-            // local: two picks instead of one three-way
-            Column {
+            Column { // local: beat under the look
                 anchors.right: parent.right
                 spacing: 12
-                Pick { label: "look"; opts: ["dots", "photo"]; cur: root.dotted ? 0 : 1; onPicked: i => root.setLook(i === 0, root.colored) }
-                Pick { label: "tone"; opts: ["mono", "color"]; cur: root.colored ? 1 : 0; onPicked: i => root.setLook(root.dotted, i === 1) }
+                Pick { label: "look"; opts: root.looks; cur: root.order.indexOf(root.look); onPicked: i => root.look = root.order[i] }
                 Pick { label: "beat"; opts: ["still", "music"]; cur: root.pulse ? 1 : 0; onPicked: i => root.pulse = i === 1 } // local:
             }
             Row {

@@ -44,15 +44,41 @@ Singleton {
 
     // ---- раскладка: старт — main-клавиатура из hyprctl, дальше событие activelayout ----
     property string kbd: ""
+    property var keyboardLayouts: []
+    property var capsLock: null
+    property var numLock: null
+    signal keyboardLockChanged(string key, bool enabled)
+    function refreshKeyboard() { keyboardRead.restart(); }
+    Timer { id: keyboardRead; interval: 30; onTriggered: if (!keyboard.running) keyboard.running = true; else restart() }
     Process {
+        id: keyboard
         running: true
         command: ["hyprctl", "devices", "-j"]
-        stdout: StdioCollector { onStreamFinished: root.kbd = JSON.parse(this.text).keyboards.find(k => k.main)?.active_keymap ?? "" }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let keys;
+                try { keys = JSON.parse(text).keyboards; } catch (e) { return; }
+                const main = keys?.find(k => k.main) ?? keys?.[0];
+                const layouts = main?.layout?.split(",") ?? [];
+                const variants = main?.variant?.split(",") ?? [];
+                root.keyboardLayouts = layouts.map((layout, i) => variants[i] ? `${layout} (${variants[i]})` : layout).filter(Boolean);
+                if (!main) return;
+                if (!root.kbd) root.kbd = main.active_keymap ?? "";
+                const caps = root.capsLock;
+                const num = root.numLock;
+                root.capsLock = main.capsLock ?? null;
+                root.numLock = main.numLock ?? null;
+                if (caps !== null && root.capsLock !== null && caps !== root.capsLock)
+                    root.keyboardLockChanged("Caps Lock", root.capsLock);
+                if (num !== null && root.numLock !== null && num !== root.numLock)
+                    root.keyboardLockChanged("Num Lock", root.numLock);
+            }
+        }
     }
     Connections {
         target: Hyprland
         function onRawEvent(e) {
-            if (e.name === "activelayout") root.kbd = e.data.slice(e.data.lastIndexOf(",") + 1);
+            if (e.name === "activelayout") root.kbd = e.data.slice(e.data.indexOf(",") + 1);
             else if (e.name === "configreloaded") scrollQ.running = true; // local
         }
     }
@@ -107,13 +133,23 @@ Singleton {
 
     // ---- наушники Nothing / CMF: шумодав и заряд через ./ear (их RFCOMM-протокол). Спрашиваем при открытии быстрых настроек.
     // ponytail: узнаём по имени, как Gadgetbridge; не Nothing — ear не ответит, ear останется null ----
-    readonly property var buds: Bluetooth.devices.values.find(d => d.connected && /^(nothing|cmf|ear)\b/i.test(d.name)) ?? null
-    property var ear: null // {mode, l, r, case?}
-    onBudsChanged: ear = null
+    readonly property var buds: Bluetooth.devices.values.find(d => d.connected && /^(nothing|cmf|ear)\b|^(buds|neckband) pro$/i.test(d.deviceName || d.name)) ?? null
+    property var ear: null // {mode?, l, r, case?} или {mode?, bat} у полноразмерных и шейных
+    readonly property var earBat: ["bat", "l", "r", "case"].filter(k => ear?.[k] !== undefined)
+    onBudsChanged: { ear = null; earNext = null; }
     // сразу после подключения канал ещё не готов — спрашивать раз в 2 с, пока не ответят. ponytail: не Nothing с похожим
     // именем так и будет опрашиваться, пока подключено
     Timer { interval: 2000; repeat: true; running: !!root.buds && !root.ear; onTriggered: root.earRun([]) }
-    readonly property var ancModes: [[5, "off"], [7, "transp"], [3, "low"], [2, "mid"], [1, "high"], [4, "auto"]]
+    // режимы по модели — как в BudsLink (deviceConfigs). Кого нет в списке — полный набор: у остальных Ear, CMF, Headphone он такой
+    readonly property var ancModes: {
+        const n = buds?.deviceName || buds?.name || "";
+        if (/ear \(open\)$/i.test(n)) return [];
+        if (/ear \(stick\)$/i.test(n)) return [[1, "off"], [4, "on"]];
+        if (/^cmf buds( 2a| neo)?$/i.test(n)) return [[5, "off"], [7, "transp"], [4, "on"]];
+        if (/ear \(1\)$/i.test(n)) return [[5, "off"], [7, "transp"], [3, "low"], [1, "high"]];
+        if (/buds pro$/i.test(n)) return [[5, "off"], [7, "transp"], [3, "low"], [2, "mid"], [1, "high"]];
+        return [[5, "off"], [7, "transp"], [3, "low"], [2, "mid"], [1, "high"], [4, "auto"]];
+    }
     property var earNext: null
     function earRun(a) {
         if (!buds) return;
@@ -124,8 +160,17 @@ Singleton {
     function setAnc(m) { ear = Object.assign({}, ear, { mode: m }); earRun(["mode", m]); }
     Process {
         id: earP
-        stdout: StdioCollector { onStreamFinished: { try { root.ear = JSON.parse(text); } catch (e) { root.ear = null; } } }
-        onExited: if (root.earNext) { command = root.earNext; root.earNext = null; running = true; }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (earP.command[1] !== root.buds?.address) return;
+                try { root.ear = JSON.parse(text); } catch (e) { root.ear = null; }
+            }
+        }
+        onExited: {
+            const next = root.earNext;
+            root.earNext = null;
+            if (next && next[1] === root.buds?.address) exec(next);
+        }
     }
 
     // ---- Bluetooth сам не переподключает устройства, когда адаптер включили обратно (пилюля, авиарежим, rfkill).

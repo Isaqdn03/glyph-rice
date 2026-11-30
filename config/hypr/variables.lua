@@ -117,6 +117,7 @@ return {
     kbTerminal                 = "SUPER + Q",
     kbBrowser                  = "SUPER + W",
     kbEditor                   = "SUPER + SHIFT + K",
+    kbQuickNote                = "SUPER + Y", -- local: Y, Super+T stays float toggle (user.lua)
     kbFileExplorer             = "SUPER + E",
 
     -- Misc

@@ -16,6 +16,7 @@ for _, key in ipairs({
     "Q", "W", "E", "R", "T", "A", "D", "F", "G", "K", "L", "C", "V", "M", "N", "P",
     "Z", "X", "U", "S", "H", "I", "space", "Escape",
     "B", -- local: shell:top
+    "Y", -- local: shell:note
     "Comma", "Period", "Minus", "Equal", "Backslash",
     "left", "right", "up", "down",
     "Page_Up", "Page_Down", "F12",
@@ -26,6 +27,9 @@ for _, key in ipairs({
 end
 
 -- Misc
+for _, key in ipairs({ "Caps_Lock", "Num_Lock" }) do
+    hl.bind(key, hl.dsp.global("shell:keyboardLocks"), { release = true, ignore_mods = true, non_consuming = true })
+end
 hl.bind(vars.kbAltar, hl.dsp.global("shell:altar"))
 hl.bind("SUPER + I", hl.dsp.global("shell:settings"))
 hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
@@ -151,11 +155,12 @@ hl.bind(vars.kbCommunicationWs, fn.toggle_special("communication"))
 hl.bind(vars.kbTodoWs, fn.toggle_special("todo"))
 
 -- Apps
-hl.bind(vars.kbTerminal, function() hl.exec_cmd(vars.terminal) end) -- при нажатии: user.lua может сменить vars.terminal
-hl.bind(vars.kbBrowser, hl.dsp.exec_cmd(vars.browser))
-hl.bind(vars.kbEditor, function() if vars.apps.editor then hl.exec_cmd(vars.apps.editor) end end)
-hl.bind(vars.kbFileExplorer, hl.dsp.exec_cmd(vars.fileExplorer))
-hl.bind("CTRL + ALT + V", hl.dsp.exec_cmd(vars.audioSettings))
+hl.bind(vars.kbTerminal, function() fn.launch_app("terminal", vars.terminal) end)
+hl.bind(vars.kbBrowser, function() fn.launch_app("browser", vars.browser) end)
+hl.bind(vars.kbEditor, function() fn.launch_app("editor", vars.apps.editor) end)
+hl.bind(vars.kbQuickNote, hl.dsp.global("shell:note")) -- панель быстрых заметок
+hl.bind(vars.kbFileExplorer, function() fn.launch_app("files", vars.fileExplorer) end)
+hl.bind("CTRL + ALT + V", function() fn.launch_app("audio", vars.audioSettings) end)
 
 -- Utilities
 hl.bind("Print", hl.dsp.global("shell:shot"))
@@ -194,7 +199,9 @@ hl.bind("SUPER + V", hl.dsp.global("shell:clip"))
 hl.bind("SUPER + Period", hl.dsp.global("shell:charms"))
 hl.bind(
     "CTRL + SHIFT + ALT + V",
-    hl.dsp.exec_cmd('sleep 0.5s && ydotool type -d 1 "$(cliphist list | head -1 | cliphist decode)"')
+    -- текст через stdin, не аргументом: из аргумента «--file=~/.ssh/…» ydotool взял бы опцией и набрал бы файл, а \n — Enter.
+    -- printf — встроенная, текст не попадает в argv; $() срезает хвостовой перевод строки, как раньше
+    hl.dsp.exec_cmd('sleep 0.5s && printf %s "$(cliphist list | head -1 | cliphist decode)" | ydotool type -d 1 -f -')
     -- без locked: на блокировке он набрал бы последнее скопированное в поле пароля любому, кто сел за ноутбук
 )
 

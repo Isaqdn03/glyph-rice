@@ -179,10 +179,19 @@ Singleton {
             property var tones: []        // тона обоев, их пишет квантайзер; пусто — серые обои или нет картинки
             property string variant: "tonalspot" // как тон обоев становится палитрой, id из schemes.js (VARIANTS)
             property bool dnd: false  // новые не показываются, критические — всегда
+            property bool notifyCapsLock: true
+            property bool notifyNumLock: true
+            property bool notifyLayout: true
+            property bool notifyPower: true
+            property var notifyLowBattery: null // у старых настроек берём прежний общий флаг питания
+            property bool notifyFullscreen: true
+            property var mutedNoteApps: ({}) // ключ → {name, mode}; прежнее значение-строка означает off
+            property var noteReminders: ({}) // имя файла заметки → срок в миллисекундах Unix
             property int unread: 0    // для лока
             // ---- то, что крутят настройки (prefs) ----
             property var widgets: ["weather", "calendar", "cpu", "player", "buds", "system"] // бенто дома по порядку, см. kinds
             property bool clock24: true
+            property var weatherPlace: null // { label, lat, lon }; null — автоматическое место
             property bool blink: true      // двоеточие часов мигает
             property string name: ""       // в приветствии; пусто — $USER
             property bool grid: true       // сетка точек на обоях
@@ -190,7 +199,7 @@ Singleton {
             // обои (пикер wall/Walls, рисует components/Wall): путь к картинке; пусто — сетка и шар. Папку пикера можно сменить здесь
             property string wall: ""
             property string wallDir: ""    // пусто — ~/Pictures/Wallpapers
-            property int wallLook: 0       // 0 точки, 1 серое фото, 2 цвет, 3 цветные точки (local:)
+            property int wallLook: 0       // 0 точки, 1 серое фото, 2 цвет, 3 цветные точки
             property int wallPitch: 10     // шаг точек, px
             property int wallBright: 85    // %, от фона до картинки
             property bool wallPulse: true  // local: the wallpaper swells with the music's bass (services/Cava, wall picker → beat)
@@ -222,6 +231,7 @@ Singleton {
             property int recQuality: 2     // medium, high, very_high, ultra
             property bool recCursor: true
             property bool vpnPortal: false // туннель снят из-за портала, вернуть в открытой сети (vpn/Vpn)
+            property bool vpnKill: false   // kill switch (vpn/Vpn, есть только с /usr/local/bin/glyph-kill)
         }
     }
 
@@ -259,7 +269,7 @@ Singleton {
            + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
            + `misc = { background_color = ${c(bg)} } })`);
 
-        kitty.setText("# glyph: пишет Theme.apply(), руками не править\n" + [
+        kitty.setText("# glyph: written by Theme.apply(), do not edit by hand\n" + [
             ["font_family", "Space Mono"], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
             ["foreground", fg], ["background", s1], ["cursor", fg], ["cursor_text_color", s1],
             ["selection_foreground", fg], ["selection_background", s3], ["url_color", grey],

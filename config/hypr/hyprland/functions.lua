@@ -78,18 +78,60 @@ local function move_actions(win)
     end
 end
 
--- special ws: открыть/закрыть, а если там пусто — запустить его программу из vars.apps (замена caelestia toggle).
--- apps читаем при нажатии, а не при загрузке: user.lua грузится после биндов и меняет их там
+local state = os.getenv("XDG_STATE_HOME")
+local config = os.getenv("XDG_CONFIG_HOME")
+local home = os.getenv("HOME")
+local app_dir = ((state and state ~= "") and state or home .. "/.local/state") .. "/rice/glyph-apps/"
+local system_apps_path = "/quickshell/glyph/prefs/system-apps.py"
+
+local function system_apps()
+    if config and config ~= "" then
+        local path = config .. system_apps_path
+        local file = io.open(path, "r")
+        if file then
+            file:close()
+            return path
+        end
+    end
+    return home .. "/.config" .. system_apps_path
+end
+
+local function shell_arg(value)
+    return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
+-- Prefs writes desktop IDs; read them on press so changes need no Hyprland reload.
+local function launch_app(role, fallback)
+    local file = io.open(app_dir .. role, "r")
+    local id
+    if file then
+        id = file:read("*l")
+        file:close()
+    end
+    if id and id ~= "" then
+        local command = id == "/system"
+            and ("python3 " .. shell_arg(system_apps()) .. " launch " .. shell_arg(role))
+            or ("gtk-launch -- " .. shell_arg(id .. ".desktop"))
+        hl.exec_cmd(fallback and (command .. " || (" .. fallback .. ")") or command)
+    elseif fallback then
+        hl.exec_cmd(fallback)
+    end
+end
+
+-- special ws: открыть/закрыть, а если там пусто — запустить выбранную программу.
 local function toggle_special(name)
     return function()
-        local cmd = vars.apps[name]
+        local empty = true
         for _, ws in ipairs(hl.get_workspaces()) do
-            if ws.name == "special:" .. name and ws.windows > 0 then cmd = nil end
+            if ws.name == "special:" .. name and ws.windows > 0 then
+                empty = false
+                break
+            end
         end
         -- сначала показать, потом запускать: hypr открывает окно там, где был фокус в момент запуска,
         -- и при обратном порядке прятал воркспейс, едва окно появится
         hl.dispatch(hl.dsp.workspace.toggle_special(name))
-        if cmd then hl.exec_cmd(cmd) end
+        if empty then launch_app(name, vars.apps[name]) end
     end
 end
 
@@ -104,6 +146,7 @@ local function record(region, sound)
 end
 
 return {
+    launch_app           = launch_app,
     toggle_special       = toggle_special,
     record               = record,
     resizer              = resizer,
