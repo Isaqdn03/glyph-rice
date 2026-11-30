@@ -25,6 +25,7 @@ Black, white dots, one red. A sibling of [Demon's Shot](https://github.com/Nebel
 | **Prefs** | settings, bar and home layout, audio devices | `Super` `I` |
 | **Shot** | screenshots, editor, recording | `Print` |
 | **Clip** | clipboard history | `Super` `V` |
+| **Top** | process manager: processes grouped into apps with their window, CPU, memory, GPU memory, temperatures; focus, pause, end, kill | `Super` `B` <!-- local --> |
 | **Charms** | emoji, kaomoji, symbols | `Super` `.` |
 | **Walls** | wallpapers as dots | `Super` `Shift` `W` |
 | **VPN** | Clash Verge panel | `Super` `P` |

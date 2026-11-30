@@ -18,6 +18,7 @@ import "prefs"
 import "quick"
 import "settings"
 import "shot"
+import "top" // local
 import "vpn"
 import "wall"
 import qs.services // local: Game
@@ -42,6 +43,7 @@ ShellRoot {
     Vpn { id: vpn }
     Walls { id: walls }
     Agents { id: agents } // local: Super+U agent usage card
+    Top { id: top } // local: Super+B process manager (top/Top.qml)
 
     Variants {
         model: Quickshell.screens
@@ -153,6 +155,7 @@ ShellRoot {
     Shortcut { name: "charms"; description: "эмодзи, каомодзи, символы"; onPressed: charms.toggle() }
     Shortcut { name: "wall"; description: "обои"; onPressed: walls.toggle() }
     Shortcut { name: "agents"; description: "agent usage: claude, codex"; onPressed: agents.toggle() } // local
+    Shortcut { name: "top"; description: "processes"; onPressed: top.toggle() } // local
     property int barPeeks: 0 // local: auto-hidden bar on the focused monitor, in or out (bar/Bar.qml)
     Shortcut { name: "bar"; description: "peek the auto-hidden bar"; onPressed: shell.barPeeks++ } // local
     Shortcut { name: "game"; description: "игровой режим"; onPressed: Rules.store.game = !Rules.store.game }
