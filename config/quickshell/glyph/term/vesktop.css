@@ -78,11 +78,11 @@ body {
     --text-4: var(--g-grey);
     --text-5: color-mix(in srgb, var(--g-grey) 55%, var(--g-mute));
 
-    /* the frame is the wallpaper black, panels s1 like the bar, tiles s2, pressed s3 */
-    --bg-1: var(--g-s3);
-    --bg-2: var(--g-s2);
-    --bg-3: var(--g-s1);
-    --bg-4: var(--g-bg);
+    /* no pure black: panels s1 like kitty and the bar, frame and popouts s2, buttons s3, pressed a step past */
+    --bg-1: color-mix(in srgb, var(--g-s3) 60%, var(--g-mute));
+    --bg-2: var(--g-s3);
+    --bg-3: var(--g-s2);
+    --bg-4: var(--g-s1);
     --hover: color-mix(in srgb, var(--g-fg) 6%, transparent);
     --active: color-mix(in srgb, var(--g-fg) 11%, transparent);
     --active-2: color-mix(in srgb, var(--g-fg) 16%, transparent);
