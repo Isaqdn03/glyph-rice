@@ -52,11 +52,14 @@ void main() {
     col = mix(col, hi.rgb, 0.4 * crest);
     col = mix(col, hi.rgb, 0.3 * beat * l); // local: the bright parts of the picture lift on the beat
 
-    // точка: радиус от «вся клетка» (фото) до .3 шага (как Dm), на гребне вспухает
+    // точка: радиус от «вся клетка» (фото) до .3 шага (как Dm), на гребне вспухает.
+    // bg.a < 1 (стеклянная плитка кота): зазоры между точками и прозрачное в гифке пропускают стекло плитки
     float r = pitch * mix(0.75, 0.3, d) * (1.0 + 0.55 * crest);
     // local: beat — dots swell up to ~75 %, light ones most, but stop short of touching their neighbours
     r = mix(r, min(r * (1.0 + 0.85 * beat * (0.6 + 0.4 * l)), pitch * 0.48), d);
     float m = 1.0 - smoothstep(r - 0.6, r + 0.6, distance(p, c));
-    float a = has > 0.5 ? 1.0 : m * crest;
-    fragColor = vec4(mix(bg.rgb, col, m) * a, a) * qt_Opacity;
+    float dotA = max(bg.a, t.a);
+    float a = has > 0.5 ? mix(bg.a, dotA, m) : m * crest;
+    vec3 outRgb = has > 0.5 ? mix(bg.rgb * bg.a, col * dotA, m) : col * a;
+    fragColor = vec4(outRgb, a) * qt_Opacity;
 }

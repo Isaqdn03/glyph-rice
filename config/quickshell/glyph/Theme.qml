@@ -150,6 +150,39 @@ Singleton {
     function on(c) { return lum(c) > 0.18 ? "#000000" : "#FFFFFF"; }
 
     function fade(c, a) { return Qt.rgba(c.r, c.g, c.b, a); }
+    // Lucent (Nothing OS 5): прозрачность отдельных элементов (bar, deck, widgets, term, quick, panels, island)
+    readonly property var glassParts: ["bar", "deck", "widgets", "term", "quick", "panels", "island"]
+    function isGlass(part) { return !!(st.glass && st.glass[part]); }
+    function setGlass(part, on) {
+        const g = Object.assign({}, st.glass || {});
+        if (on) g[part] = true;
+        else delete g[part];
+        st.glass = g;
+    }
+    function setAllGlass(on) {
+        const g = {};
+        if (on) for (const k of glassParts) g[k] = true;
+        st.glass = g;
+    }
+    function glassFillAlpha(alpha, frosted) {
+        const v = alpha === undefined ? st.glassAlpha : alpha;
+        const f = frosted === undefined ? (Rules.blurOn && !!wall) : frosted;
+        const t = Math.max(15, Math.min(85, v)) / 100;
+        // В светлой теме белая вуаль из-за sRGB-гаммы глушит обои сильнее чёрной — держим её легче
+        const a = light ? Math.max(0.10, (1 - t) * 0.65) : Math.max(0.14, 1 - t);
+        // без blur или без обоев чуть плотнее, чтобы текст читался поверх пёстрых окон
+        return f ? a : Math.min(0.88, a + 0.24);
+    }
+    function glassTileAlpha(alpha, frosted) {
+        const v = alpha === undefined ? st.glassAlpha : alpha;
+        const f = frosted === undefined ? (Rules.blurOn && !!wall) : frosted;
+        const t = Math.max(15, Math.min(85, v)) / 100;
+        const a = light ? Math.max(0.14, (0.82 - t * 0.65) * 0.68) : Math.max(0.22, 0.82 - t * 0.65);
+        return f ? a : Math.min(0.92, a + 0.18);
+    }
+    function surf(part, frosted) { return isGlass(part) ? fade(s1, glassFillAlpha(undefined, frosted)) : s1; }
+    function tile(part, frosted) { return isGlass(part) ? fade(s2, glassTileAlpha(undefined, frosted)) : s2; }
+    function rim(part) { return isGlass(part) ? fade(fg, light ? 0.14 : 0.16) : s2; }
     // радиус угла панели, плитки, пилюли — по настройке corners (prefs → WINDOWS → panels): 0 прямые, 100 как задумано
     function corner(px) { return px * st.corners / 100; }
     // часы по настройке 12/24: «09» или «9»
@@ -212,6 +245,8 @@ Singleton {
             property string gifDir: ""     // пусто — ~/Pictures/Gifs
             property int rounding: 20      // окна hypr
             property int corners: 100      // углы панелей шелла, % от своих; круги остаются кругами (Theme.corner)
+            property var glass: ({})       // прозрачность Lucent по элементам: { bar, deck, widgets, term, quick, panels, island }
+            property int glassAlpha: 55    // сила прозрачности Lucent, % (15..85; чем больше, тем прозрачнее)
             property bool edges: true      // Glyph-полосы по краям (громкость/яркость, вспышки, прогресс)
             property int briSteps: 20      // яркость с клавиш: делений на шкалу, 40/20/10 — шаг 2.5/5/10 %
             property bool quickHover: true // быстрые настройки по наведению на правый край
@@ -262,15 +297,21 @@ Singleton {
         const c = x => `"rgb(${hex(x)})"`;
         // тень: в тёмной — еле заметное белое свечение, в светлой — мягкая чёрная
         const shadow = light ? "rgba(0000002E)" : `rgba(${hex(fg)}1A)`;
+        // Lucent: слои шелла рисуют стекло сами через GlassWall (0 ms Hyprland blur); для прозрачного kitty включаем xray,
+        // чтобы не переблюривать экран на каждый символ, не трогая passes/size/noise из variables.lua/user.lua
+        const termGlass = isGlass("term");
         hypr(`hl.config({ general = { gaps_in = ${flat ? 0 : r.gapsIn}, gaps_out = ${flat ? 0 : r.gapsOut}, border_size = ${flat ? 1 : r.border}, allow_tearing = ${g}, `
            + `col = { active_border = ${c(edge)}, inactive_border = ${c(s3)} } }, `
-           + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn} }, shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
+           + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn}, xray = ${termGlass} or require("variables").blurXray }, `
+           + `shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
            + `group = { col = { border_active = ${c(edge)}, border_inactive = ${c(s3)}, border_locked_active = ${c(edge)}, border_locked_inactive = ${c(mute)} }, `
            + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
            + `misc = { background_color = ${c(bg)} } })`);
 
+        const termAlpha = termGlass ? Math.max(0.22, Math.min(0.92, glassFillAlpha(st.glassAlpha, Rules.blurOn) + (light ? 0.14 : 0.08))).toFixed(2) : "1";
         kitty.setText("# glyph: written by Theme.apply(), do not edit by hand\n" + [
             ["font_family", "Space Mono"], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
+            ["dynamic_background_opacity", "yes"], ["background_opacity", termAlpha],
             ["foreground", fg], ["background", s1], ["cursor", fg], ["cursor_text_color", s1],
             ["selection_foreground", fg], ["selection_background", s3], ["url_color", grey],
             ["active_border_color", fg], ["inactive_border_color", s3],
@@ -291,7 +332,7 @@ Singleton {
     // gtk и qt — только при смене цвета (shell.qml): apply() зовут и на каждый шаг кольца скругления. Шаблоны — свои term/
     // (тёмная палитра glyph): её цвета в них меняются на цвета тех же ролей в палитре (серые, красный, у qt ещё
     // зелёный/жёлтый/синий… из ansi), копии — в riceState/glyph, ссылки ~/.config/… — на копии. Менять нечего — обратно на
-    // term/, как ставит rice. Настоящий файл (не ссылку) не трогаем, как rice. Подмена в два прохода через @n@: цвет палитры
+    // term/, как ставит rice. Настоящий файл и чужую ссылку (stow, свои dotfiles) не трогаем, как rice. Подмена в два прохода через @n@: цвет палитры
     // может совпасть с цветом glyph, что заменяется следом. gtk и qt берут цвета при следующем запуске: свой gtk.css gtk читает
     // один раз, дёрнуть тему не помогает (проверено на gtk 3 и 4).
     // ponytail: светлая тема здесь тёмная — база gtk тёмная (adw-gtk3-dark): у обоев — тот же вариант в тёмной, у палитр —
@@ -304,9 +345,19 @@ Singleton {
         const pairs = from.map((c, i) => [c, "#" + hex(Qt.lighter(to[i], 1))]).filter(([a, b]) => a !== b);
         const sed = pairs.map(([a], i) => ["-e", `s/${a}/@${i}@/gI`]).concat(pairs.map(([, b], i) => ["-e", `s/@${i}@/${b}/g`])).reduce((x, y) => x.concat(y), []);
         Quickshell.execDetached(["bash", "-c", `t=$1 o=$2; shift 2
+ours() {
+    [ -L "$1" ] || { [ ! -e "$1" ]; return; }
+    local p r d
+    p=$(readlink -f "$1") || return 0
+    for d in "$t" "$HOME/.config/quickshell"/*/term "$(dirname "$o")"; do
+        r=$(readlink -f "$d") || continue
+        case $p in "$r"/*) return 0 ;; esac
+    done
+    return 1
+}
 for f in gtk-3.0/gtk.css gtk-4.0/gtk.css qtengine.colors; do
     l=$HOME/.config/$f
-    [ -L "$l" ] || [ ! -e "$l" ] || continue
+    ours "$l" || continue
     if [ $# -gt 0 ]; then mkdir -p "$(dirname "$o/$f")" && sed "$@" "$t/$f" > "$o/$f" && ln -sfn "$o/$f" "$l"; else ln -sfn "$t/$f" "$l"; fi
 done`,
             "bash", Quickshell.shellPath("term"), riceState + "/glyph"].concat(sed));

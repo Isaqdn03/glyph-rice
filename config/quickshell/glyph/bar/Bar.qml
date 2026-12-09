@@ -69,6 +69,15 @@ PanelWindow {
     function slot(n) { Hyprland.dispatch(`(monitor_workspaces and monitor_workspaces.focus(${n}, "${root.mon?.name ?? ""}")) or hl.dsp.focus({ workspace = "${base + n}" })`); }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
+    readonly property real screenW: (root.screen?.width ?? 1920) / Theme.s
+    readonly property real screenH: (root.screen?.height ?? 1080) / Theme.s
+    GlassWall {
+        id: barGlass
+        active: Theme.isGlass("bar") && root.visible
+        screenName: root.screen?.name ?? ""
+        screenW: root.screenW
+        screenH: root.screenH
+    }
 
     Stage {
         // local: auto-hide — Stage covers the whole window, so this sees the edge strip and the pill alike
@@ -86,8 +95,9 @@ PanelWindow {
             width: root.vert ? 64 : parent.width - 2 * root.gap
             height: root.vert ? parent.height - 2 * root.gap : 64
             radius: Theme.corner(32)
-            color: Theme.s1
-            border { width: 1; color: Theme.s2 }
+            color: barGlass.ready ? "transparent" : Theme.surf("bar", false)
+            border { width: barGlass.ready ? 0 : 1; color: Theme.rim("bar") }
+            Glass { wall: barGlass; part: "bar"; rad: pill.radius; rx: pill.x; ry: pill.y; sw: root.screenW; sh: root.screenH }
 
             Notch { onNotch: d => root.go(d > 0 ? "m-1" : "m+1") } // local: m = this monitor
 
@@ -172,7 +182,7 @@ PanelWindow {
                         width: parent.width
                         height: 16
                         radius: Theme.corner(height / 2)
-                        color: Theme.s2
+                        color: Theme.tile("bar")
                         Lb { anchors.centerIn: parent; text: clk.period; color: Theme.fg; px: 10 }
                     }
                 }
@@ -445,14 +455,31 @@ PanelWindow {
         implicitHeight: Math.ceil(card.height * Theme.s)
         color: "transparent"
 
+        GlassWall {
+            id: popGlass
+            active: Theme.isGlass("bar") && pop.visible
+            screenName: root.screen?.name ?? ""
+            screenW: root.screenW
+            screenH: root.screenH
+        }
+
         Stage {
             Rectangle {
                 id: card
                 width: 440
                 height: body.height + 52
                 radius: Theme.corner(36)
-                color: Theme.s1
-                border { width: 1; color: Theme.s2 }
+                color: popGlass.ready ? "transparent" : Theme.surf("bar", false)
+                border { width: popGlass.ready ? 0 : 1; color: Theme.rim("bar") }
+                Glass {
+                    wall: popGlass
+                    part: "bar"
+                    rad: card.radius
+                    rx: root.vert ? 92 : Math.max(14, root.popAt.x + 14 - card.width)
+                    ry: root.vert ? Math.max(14, root.popAt.y + 14 - card.height) : 92
+                    sw: root.screenW
+                    sh: root.screenH
+                }
                 opacity: pop.t
                 transform: Translate { x: root.vert ? -16 * (1 - pop.t) : 0; y: root.vert ? 0 : -16 * (1 - pop.t) }
                 HoverHandler { id: popHov }
@@ -490,7 +517,7 @@ PanelWindow {
                                     width: 80
                                     height: 80
                                     radius: 40
-                                    color: mo.on ? Theme.fg : moHov.hovered ? Theme.s3 : Theme.s2
+                                    color: mo.on ? Theme.fg : moHov.hovered ? Theme.s3 : Theme.tile("bar")
                                     Behavior on color { ColorAnimation { duration: Theme.t } }
                                     // засечки: сколько горит — такая сила
                                     Row {

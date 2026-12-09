@@ -85,7 +85,7 @@ PanelWindow {
         visible: root.t > 0
         anchors { left: true; right: true; top: true; bottom: true }
         exclusionMode: ExclusionMode.Ignore
-        color: Qt.rgba(0, 0, 0, 0.35 * root.t)
+        color: Theme.fade(Theme.bg, (Theme.isGlass("quick") ? 0.25 : 0.35) * root.t) // local: upstream dims less under Lucent
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "glyph-quick"
         MouseArea { anchors.fill: parent; onClicked: root.close() }
@@ -96,6 +96,16 @@ PanelWindow {
     readonly property var bt: Bluetooth.defaultAdapter
     readonly property var btDev: Bluetooth.devices.values.find(d => d.connected) ?? null
     SystemClock { id: clock; precision: SystemClock.Minutes }
+
+    // local: the window is a strip at the right edge, so the glass maps the panel against the whole screen, not the stage
+    readonly property real screenW: (screen?.width ?? Quickshell.screens[0]?.width ?? 1920) / Theme.s
+    GlassWall {
+        id: quickGlass
+        active: Theme.isGlass("quick") && root.visible
+        screenName: root.screen?.name ?? ""
+        screenW: root.screenW
+        screenH: stage.height
+    }
 
     Stage {
         id: stage
@@ -116,8 +126,17 @@ PanelWindow {
                 height: col.height + 44
                 opacity: root.t
                 radius: Theme.corner(36)
-                color: Theme.s1
-                border { width: 1; color: Theme.s2 }
+                color: quickGlass.ready ? "transparent" : Theme.surf("quick", false)
+                border { width: quickGlass.ready ? 0 : 1; color: Theme.rim("quick") }
+                Glass {
+                    wall: quickGlass
+                    part: "quick"
+                    rad: panel.radius
+                    rx: root.screenW - panel.width - panel.anchors.rightMargin // local: screen, not stage
+                    ry: stage.height - panel.height - 14
+                    sw: root.screenW // local:
+                    sh: stage.height
+                }
                 focus: true
                 Keys.onEscapePressed: root.close()
                 MouseArea { anchors.fill: parent } // клик по панели не закрывает
@@ -216,7 +235,7 @@ PanelWindow {
                             width: parent.width
                             height: 54
                             radius: Theme.corner(27)
-                            color: Theme.s2
+                            color: Theme.tile("quick")
                             readonly property real cell: (width - 12) / Math.max(1, Sys.ancModes.length)
                             readonly property int at: Sys.ancModes.findIndex(m => m[0] === Sys.ear?.mode)
                             Rectangle {
@@ -296,7 +315,7 @@ PanelWindow {
                             width: parent.width - game.width - 12
                             height: 54
                             radius: Theme.corner(27)
-                            color: Theme.s2
+                            color: Theme.tile("quick")
                             readonly property real cell: (width - 12) / Rules.modeCount
                             Rectangle {
                                 x: 6 + modes.cell * Rules.mode
@@ -346,7 +365,7 @@ PanelWindow {
                             width: 54
                             height: 54
                             radius: 27
-                            color: Rules.store.game ? Theme.fg : Theme.s2
+                            color: Rules.store.game ? Theme.fg : Theme.tile("quick")
                             Behavior on color { ColorAnimation { duration: Theme.t } }
                             Icon { anchors.centerIn: parent; text: "\u{F0297}"; font.pixelSize: 22; color: Rules.store.game ? Theme.ink : Theme.fg }
                             TapHandler { onTapped: { root.pin(); Rules.store.game = !Rules.store.game; } }
@@ -360,12 +379,12 @@ PanelWindow {
                         width: parent.width
                         height: 86
                         radius: Theme.corner(30)
-                        color: Theme.s2
+                        color: Theme.tile("quick")
                         Art { id: mart; x: 12; anchors.verticalCenter: parent.verticalCenter; width: 62; height: 62; step: 4; url: Media.player?.trackArtUrl ?? "" }
                         Column {
                             anchors { left: mart.right; leftMargin: 16; right: mctl.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                            Text { textFormat: Text.PlainText; width: parent.width; elide: Text.ElideRight; text: Media.player?.trackTitle || "Nothing on"; font { family: Theme.ui; pixelSize: 16; weight: Font.DemiBold } color: Theme.fg }
-                            Text { textFormat: Text.PlainText; width: parent.width; elide: Text.ElideRight; text: Media.player?.trackArtist ?? ""; font { family: Theme.ui; pixelSize: 13 } color: Theme.grey }
+                            Text { textFormat: Text.PlainText; width: parent.width; maximumLineCount: 1; elide: Text.ElideRight; text: Media.title || "Nothing on"; font { family: Theme.ui; pixelSize: 16; weight: Font.DemiBold } color: Theme.fg }
+                            Text { textFormat: Text.PlainText; width: parent.width; maximumLineCount: 1; elide: Text.ElideRight; text: Media.artist; font { family: Theme.ui; pixelSize: 13 } color: Theme.grey }
                         }
                         Controls { id: mctl; anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } size: 20; play: 44 }
                     }
@@ -429,7 +448,7 @@ PanelWindow {
                             width: notes.width
                             height: body.height + 32
                             radius: Theme.corner(26)
-                            color: Theme.s2
+                            color: Theme.tile("quick")
                             border { width: n.urgency === NotificationUrgency.Critical ? 1 : 0; color: Theme.red }
 
                             Rectangle {
@@ -496,7 +515,7 @@ PanelWindow {
         width: 44
         height: 44
         radius: 22
-        color: Theme.s2
+        color: Theme.tile("quick")
         Icon { anchors.centerIn: parent; text: parent.icon }
         TapHandler { onTapped: { root.pin(); parent.clicked(); } }
     }
@@ -513,7 +532,7 @@ PanelWindow {
         width: (col.width - 12) / 2
         height: 76
         radius: Theme.corner(38)
-        color: on ? Theme.fg : Theme.s2
+        color: on ? Theme.fg : Theme.tile("quick")
         Behavior on color { ColorAnimation { duration: Theme.t } }
         Rectangle {
             id: pi
@@ -567,7 +586,7 @@ PanelWindow {
             width: 68
             height: 68
             radius: 34
-            color: tile.on ? Theme.fg : Theme.s2
+            color: tile.on ? Theme.fg : Theme.tile("quick")
             Behavior on color { ColorAnimation { duration: Theme.t } }
             Icon { anchors.centerIn: parent; text: tile.icon; font.pixelSize: 24; color: tile.on ? Theme.ink : Theme.fg }
             TapHandler { onTapped: { root.pin(); tile.clicked(); } }
@@ -588,7 +607,7 @@ PanelWindow {
         width: col.width
         height: 54
         radius: Theme.corner(27)
-        color: Theme.s2
+        color: Theme.tile("quick")
         // пустая часть — точки шагом 11. Не svg-плиткой: она растрируется в 11px и мылится масштабом холста
         Row {
             x: 10

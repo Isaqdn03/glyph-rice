@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import Quickshell.Networking
 import Quickshell.Services.UPower
@@ -37,6 +38,26 @@ WlSessionLockSurface {
         id: stage
         focus: true
 
+        // Qt Wayland при s2idle / переподключении клавиатуры сбрасывает focusWindow в nullptr, не очищая mLastKeyboardFocus:
+        // activeFocus слетает и клавиши дропаются. Возвращаем фокус, не конфликтуя с активной поверхностью другого монитора
+        readonly property bool winActive: Window.window ? Window.window.active : false
+        readonly property bool canFocus: visible && !root.auth.leaving && Boolean(Window.window) && (winActive || Qt.application.state !== Qt.ApplicationActive)
+        function ensureFocus() {
+            if (!stage.activeFocus && stage.canFocus) stage.forceActiveFocus();
+        }
+        Component.onCompleted: ensureFocus()
+        onCanFocusChanged: if (canFocus) ensureFocus()
+        onWinActiveChanged: if (winActive) ensureFocus()
+        onActiveFocusChanged: if (!activeFocus) Qt.callLater(ensureFocus)
+        Timer {
+            interval: 200
+            repeat: true
+            running: !stage.activeFocus && stage.canFocus
+            onTriggered: stage.ensureFocus()
+        }
+        HoverHandler { onHoveredChanged: if (hovered) stage.ensureFocus() }
+        TapHandler { onPressedChanged: if (pressed) stage.ensureFocus() }
+
         Keys.onPressed: e => {
             if (root.auth.leaving) return;
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.auth.submit();
@@ -71,12 +92,15 @@ WlSessionLockSurface {
             Num { text: Qt.formatTime(clock.date, "mm"); font.pixelSize: 400 }
         }
         Lb {
-            anchors.horizontalCenter: parent.horizontalCenter
+            anchors { left: parent.left; right: parent.right; leftMargin: 80; rightMargin: 80 }
+            horizontalAlignment: Text.AlignHCenter
+            maximumLineCount: 1
+            elide: Text.ElideRight
             y: 600
             opacity: root.ph(0.25, 0.65)
             transform: Translate { y: 16 * (1 - root.ph(0.25, 0.65)) }
             text: [Weather.ok ? `${Math.round(Weather.now.temp)}° ${Weather.name(Weather.now.code)}` : "",
-                   Media.player?.trackTitle ? `${Media.player.trackTitle} — ${Media.player.trackArtist}` : ""].filter(Boolean).join(" · ")
+                   Media.title ? [Media.title, Media.artist].filter(Boolean).join(" — ") : ""].filter(Boolean).join(" · ")
         }
 
         Row {
