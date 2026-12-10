@@ -81,6 +81,7 @@ ShellRoot {
         termGlass = Theme.isGlass("term");
         hypr();
         if (Theme.state.paint) Theme.apps(); // rice start ставит ссылки на term/ — цвет надо вернуть
+        else Theme.folio(); // local: Folio has no colours of its own to fall back on, so Nothing's go out at every start
         Rules.night();
         Rules.idle();
     }

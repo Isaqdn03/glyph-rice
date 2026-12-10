@@ -364,6 +364,22 @@ done`,
         fox(); // local: Firefox follows the palette too
         vesk(p); // local: and Vesktop
         nvim(); // local: so does Neovim
+        folio(); // local: and Folio
+    }
+
+    // local: Folio (Omarchy's file manager, github.com/omacom/folio; package: omacom/omarchy-pkgs pkgbuilds/folio) reads Omarchy's theme file and
+    // watches it. Surfaces s1/s2 like kitty and Vesktop; selection is the accent unless the accent is the alert red, then fg.
+    // Nothing without folio, and nothing over a linked theme dir: on Omarchy that's Omarchy's own theme
+    function folio() {
+        const h = c => "#" + hex(c), a = pal.ansi;
+        const toml = [["accent", Qt.colorEqual(accent, red) ? fg : accent], ["background", s1], ["dark_background", s1],
+                      ["lighter_background", s2], ["foreground", fg], ["bright_foreground", fg], ["red", red], ["yellow", a[3]],
+                      ["green", a[2]], ["blue", a[4]], ["magenta", a[5]], ["cyan", a[6]], ["orange", a[3]]]
+            .map(([k, v]) => `${k} = "${h(v)}"`).concat(light ? ['mode = "light"'] : []).join("\n") + "\n";
+        Quickshell.execDetached(["sh", "-c", `command -v folio >/dev/null || exit 0
+c=$HOME/.local/state/omarchy/current d=$c/theme
+{ [ -L "$c" ] || [ -L "$d" ]; } && exit 0
+mkdir -p "$d" && printf '%s' "$1" > "$d/.colors.tmp" && mv -f "$d/.colors.tmp" "$d/colors.toml"`, "sh", toml]);
     }
 
     // local: Vesktop's "rice" theme = term/vesktop.css (Glyph on top of midnight) + this palette's --g-* in a :root after it,
