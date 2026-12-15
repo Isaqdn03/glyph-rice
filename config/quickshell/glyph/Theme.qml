@@ -51,13 +51,19 @@ Singleton {
     // своё у экрана — в state.screens по модели монитора: это сам монитор, а не порт (тот же монитор в другом порту или через
     // док — со своим). Два одинаковых или без модели — по имени порта. Модель та же, что в hyprctl (Rules.key)
     function sid(name) {
-        const m = Quickshell.screens.find(s => s.name === name)?.model.trim();
-        return m && Quickshell.screens.filter(s => s.model.trim() === m).length === 1 ? m : name;
+        const m = (Quickshell.screens.find(s => s.name === name)?.model ?? "").trim();
+        return m && Quickshell.screens.filter(s => (s.model ?? "").trim() === m).length === 1 ? m : name;
     }
     // по имени — старая запись (до моделей) или двойника, оставшегося одним
     function own(name) { return st.screens[sid(name)] ?? st.screens[name]; }
-    // настройка экрана по имени вывода: своя, иначе общая; bar и home — по умолчанию есть
-    function scr(name, key) { return own(name)?.[key] ?? { wall: st.wall, widgets: st.widgets }[key] ?? true; }
+    // настройка экрана по имени вывода: своя, иначе общая; без литерала { wall, widgets } чтобы не подписывать все вызовы на оба ключа
+    function scr(name, key) {
+        const v = own(name)?.[key];
+        if (v !== undefined) return v;
+        if (key === "wall") return st.wall;
+        if (key === "widgets") return st.widgets;
+        return true;
+    }
     // undefined — снять своё, экран берёт общее. Запись по имени порта копируется под модель, но остаётся: вернётся двойник —
     // экран снова ищется по порту
     function setScr(name, key, v) {
@@ -110,7 +116,8 @@ Singleton {
     // выбор для лаунчера (style) и настроек (STYLE): блоки { head, items: [{ name, pal, fill, dot, now, run }] }; pal — палитра,
     // если выбрать, fill — круг-образец, dot — круг поменьше в нём (акцент), now — стоит сейчас. Сначала откуда цвет, под ним —
     // что у этого источника: тона обоев и варианты или палитры по группам; в конце тема
-    readonly property var styles: {
+    // ленивый расчёт блоков стилей: вызывается только видимыми Launcher (style) и Prefs (STYLE), а не на старте shell/lock
+    function buildStyles() {
         const set = (k, v) => () => st[k] = v, at = Math.min(st.paintAt, tones.length - 1);
         const it = (name, p, now, run, fill) => ({ name, pal: p, fill: fill ?? p.c[1], dot: p.accent, now, run });
         const own = st.paint === "wall" ? [
@@ -192,15 +199,20 @@ Singleton {
     readonly property string riceState: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/rice"
     // как в Rules: apply() на старте должен видеть glyph.json, а не умолчания
     Component.onCompleted: stateFile.waitForJob()
+    Component.onDestruction: {
+        if (stateSave.running) { stateSave.stop(); stateFile.writeAdapter(); }
+    }
+    Timer { id: stateSave; interval: 300; onTriggered: stateFile.writeAdapter() }
 
     FileView {
         id: stateFile
         path: root.riceState + "/glyph.json"
         blockLoading: true
+        atomicWrites: true
         watchChanges: true
         onFileChanged: reload()
-        // запись — раз в конце хода: writeAdapter() на каждое поле подряд путает соседние
-        onAdapterUpdated: Qt.callLater(stateFile.writeAdapter)
+        // дебаунс записи: серия нажатий/уведомлений пишется одним атомарным проходом
+        onAdapterUpdated: stateSave.restart()
         onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter(); }
 
         JsonAdapter {
@@ -210,6 +222,7 @@ Singleton {
             property string scheme: "mocha" // какая палитра, id из schemes.js
             property int paintAt: 0       // какой из тонов обоев
             property var tones: []        // тона обоев, их пишет квантайзер; пусто — серые обои или нет картинки
+            property string tonesWall: "" // для каких обоев посчитаны tones (чтобы не квантовать повторно на старте)
             property string variant: "tonalspot" // как тон обоев становится палитрой, id из schemes.js (VARIANTS)
             property bool dnd: false  // новые не показываются, критические — всегда
             property bool notifyCapsLock: true
@@ -285,12 +298,14 @@ Singleton {
     function hypr(lua) { Quickshell.execDetached(["hyprctl", "eval", lua]); }
 
     // kitty подключает этот файл после своих цветов (include в kitty.conf); demonshot пишет туда же свою палитру
-    FileView { id: kitty; path: Quickshell.env("HOME") + "/.config/demonshot/kitty.conf"; printErrors: false }
+    FileView { id: kitty; path: Quickshell.env("HOME") + "/.config/demonshot/kitty.conf"; preload: false; atomicWrites: true; printErrors: false }
+    property string _lastKitty: ""
+    property string _lastAppsKey: "\x00"
     // 16 ANSI из концепта: пастель только терминалу. Светлая тема их переставляет (make)
     readonly property var ansi: ["#0E0E0E", "#D71921", "#9BB59A", "#D9C38A", "#8EA3C2", "#B79BC2", "#8FB8B8", "#C9C9C9",
                                  "#4A4A4A", "#F0434B", "#B5CCB4", "#E8D6A8", "#AABBD4", "#CDB6D6", "#ABCDCD", "#F2F2F2"]
 
-    function apply() {
+    function hyprLua() {
         // игровой режим (Rules.store.game) — поверх настроек, как ultra: рамка 1, без зазоров и скругления, tearing для
         // окон с immediate (игры, hyprland/rules.lua). Вышли — свои значения вернутся, allow_tearing — false, как в general.lua
         const r = Rules.store, g = r.game, flat = g && !r.gameGaps; // local: flat — game mode without "keep gaps"
@@ -300,16 +315,20 @@ Singleton {
         // Lucent: слои шелла рисуют стекло сами через GlassWall (0 ms Hyprland blur); для прозрачного kitty включаем xray,
         // чтобы не переблюривать экран на каждый символ, не трогая passes/size/noise из variables.lua/user.lua
         const termGlass = isGlass("term");
-        hypr(`hl.config({ general = { gaps_in = ${flat ? 0 : r.gapsIn}, gaps_out = ${flat ? 0 : r.gapsOut}, border_size = ${flat ? 1 : r.border}, allow_tearing = ${g}, `
-           + `col = { active_border = ${c(edge)}, inactive_border = ${c(s3)} } }, `
-           + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn}, xray = ${termGlass} or require("variables").blurXray }, `
-           + `shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
-           + `group = { col = { border_active = ${c(edge)}, border_inactive = ${c(s3)}, border_locked_active = ${c(edge)}, border_locked_inactive = ${c(mute)} }, `
-           + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
-           + `misc = { background_color = ${c(bg)} } })`);
-
+        return `hl.config({ general = { gaps_in = ${flat ? 0 : r.gapsIn}, gaps_out = ${flat ? 0 : r.gapsOut}, border_size = ${flat ? 1 : r.border}, allow_tearing = ${g}, `
+            + `col = { active_border = ${c(edge)}, inactive_border = ${c(s3)} } }, `
+            + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn}, xray = ${termGlass} or require("variables").blurXray }, `
+            + `shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
+            + `group = { col = { border_active = ${c(edge)}, border_inactive = ${c(s3)}, border_locked_active = ${c(edge)}, border_locked_inactive = ${c(mute)} }, `
+            + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
+            + `misc = { background_color = ${c(bg)} } })`;
+    }
+    function applyHypr() { hypr(hyprLua()); }
+    function applyKitty(force) {
+        applyTmux(force); // local: before the early return — the accent can change without kitty's colours
+        const termGlass = isGlass("term");
         const termAlpha = termGlass ? Math.max(0.22, Math.min(0.92, glassFillAlpha(st.glassAlpha, Rules.blurOn) + (light ? 0.14 : 0.08))).toFixed(2) : "1";
-        kitty.setText("# glyph: written by Theme.apply(), do not edit by hand\n" + [
+        const conf = "# glyph: written by Theme.apply(), do not edit by hand\n" + [
             ["font_family", "Space Mono"], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
             ["dynamic_background_opacity", "yes"], ["background_opacity", termAlpha],
             ["foreground", fg], ["background", s1], ["cursor", fg], ["cursor_text_color", s1],
@@ -317,17 +336,30 @@ Singleton {
             ["active_border_color", fg], ["inactive_border_color", s3],
             ["active_tab_foreground", ink], ["active_tab_background", fg],
             ["inactive_tab_foreground", grey], ["inactive_tab_background", s1], ["tab_bar_background", bg]
-        ].concat(pal.ansi.map((c, i) => ["color" + i, c])).map(([k, v]) => `${k} ${typeof v === "string" ? v : v.toString().slice(0, 7).toUpperCase()}`).join("\n") + "\n");
+        ].concat(pal.ansi.map((c, i) => ["color" + i, c])).map(([k, v]) => `${k} ${typeof v === "string" ? v : v.toString().slice(0, 7).toUpperCase()}`).join("\n") + "\n";
+        if (!force && conf === _lastKitty) return;
+        _lastKitty = conf;
+        kitty.setText(conf);
         Quickshell.execDetached(["pkill", "-USR1", "-x", "kitty"]);
 
-        // local: tmux follows the palette too. tmux.conf sources this file and draws pane borders, the session name and
-        // messages in @thm_accent; running servers re-read it (no server — tmux just fails, quietly)
-        tmux.setText("# glyph: Theme.apply() writes this (local:), don't edit\n" + [
+    }
+    // local: tmux follows the palette too. tmux.conf sources this file and draws pane borders, the session name and messages in
+    // @thm_accent; running servers re-read it (no server — tmux just fails, quietly)
+    property string _lastTmux: ""
+    function applyTmux(force) {
+        const conf = "# glyph: Theme.apply() writes this (local:), don't edit\n" + [
             ["@thm_accent", accent], ["@thm_accent_fg", ink], ["@thm_fg", fg], ["@thm_surface", s2], ["@thm_muted", grey], ["@thm_dim", s3]
-        ].map(([k, v]) => `set -g ${k} "#${hex(v)}"`).join("\n") + `\nsetw -g clock-mode-colour "#${hex(accent)}"\n`);
+        ].map(([k, v]) => `set -g ${k} "#${hex(v)}"`).join("\n") + `\nsetw -g clock-mode-colour "#${hex(accent)}"\n`;
+        if (!force && conf === _lastTmux) return;
+        _lastTmux = conf;
+        tmux.setText(conf);
         Quickshell.execDetached(["sh", "-c", "tmux source-file -q \"$HOME/.config/tmux/theme.conf\" 2>/dev/null; tmux refresh-client -S 2>/dev/null; true"]);
     }
     FileView { id: tmux; path: Quickshell.env("HOME") + "/.config/tmux/theme.conf"; blockWrites: true; printErrors: false } // local:
+    function apply() {
+        applyHypr();
+        applyKitty();
+    }
 
     // gtk и qt — только при смене цвета (shell.qml): apply() зовут и на каждый шаг кольца скругления. Шаблоны — свои term/
     // (тёмная палитра glyph): её цвета в них меняются на цвета тех же ролей в палитре (серые, красный, у qt ещё
@@ -338,19 +370,25 @@ Singleton {
     // ponytail: светлая тема здесь тёмная — база gtk тёмная (adw-gtk3-dark): у обоев — тот же вариант в тёмной, у палитр —
     // тёмная пара (latte → mocha), у nothing — glyph; светлой — менять ещё gtk-theme и color-scheme. btop не красим — его папка
     // ссылкой целиком в репо, копию некуда деть; понадобится — color_theme путём до копии
-    function apps() {
+    function apps(force) {
         const from = glyphDark.concat(ansi.slice(1, 7));
         const p = pal.light ? pair(false) ?? make({ light: false }) : pal;
         const to = p.c.concat([p.red], p.ansi.slice(2, 7));
         const pairs = from.map((c, i) => [c, "#" + hex(Qt.lighter(to[i], 1))]).filter(([a, b]) => a !== b);
+        const key = pairs.map(([a, b]) => a + b).concat([light, pal.id, accent, ...pal.c, ...pal.ansi]).join(";"); // local: fox, vesk, nvim and folio use more than pairs
+        if (!force && key === _lastAppsKey) return;
+        _lastAppsKey = key;
         const sed = pairs.map(([a], i) => ["-e", `s/${a}/@${i}@/gI`]).concat(pairs.map(([, b], i) => ["-e", `s/@${i}@/${b}/g`])).reduce((x, y) => x.concat(y), []);
         Quickshell.execDetached(["bash", "-c", `t=$1 o=$2; shift 2
+roots=()
+for d in "$t" "$HOME/.config/quickshell"/*/term "$(dirname "$o")"; do
+    r=$(readlink -f "$d" 2>/dev/null) && roots+=("$r")
+done
 ours() {
     [ -L "$1" ] || { [ ! -e "$1" ]; return; }
-    local p r d
+    local p r
     p=$(readlink -f "$1") || return 0
-    for d in "$t" "$HOME/.config/quickshell"/*/term "$(dirname "$o")"; do
-        r=$(readlink -f "$d") || continue
+    for r in "\${roots[@]}"; do
         case $p in "$r"/*) return 0 ;; esac
     done
     return 1

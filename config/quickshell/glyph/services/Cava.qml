@@ -10,7 +10,8 @@ Singleton {
     id: root
 
     property bool active: false
-    property var bars: Array(8).fill(0)
+    property var bars: [0, 0, 0, 0, 0, 0, 0, 0]
+    property string _last: ""
 
     // local: the wallpaper's beat — how far the bass jumps above its last ~second, fast rise, slow fall: rests near 0,
     // kicks reach .5–.9. Cava runs for it whenever music plays (Theme.state.wallPulse) or the wallpaper picker is open —
@@ -18,7 +19,8 @@ Singleton {
     readonly property bool beatOn: Media.playing && (Sys.wallOpen || Theme.state.wallPulse && Theme.state.wall !== "" && !Game.on)
     property real bass: 0
     property real slow: 0.5
-    onBarsChanged: {
+    onBarsChanged: pulse()
+    function pulse() {
         const b = Math.min(1, ((bars[0] ?? 0) + (bars[1] ?? 0)) / 2);
         // a cava that can't open its input (pipewire not up yet at login) prints only "\e]0;cava\a": NaN bars would
         // stick in slow for good, and a NaN beat paints the wallpaper black
@@ -30,10 +32,19 @@ Singleton {
 
     Process {
         running: root.active || root.beatOn // local: beatOn
-        command: ["cava", "-p", Qt.resolvedUrl("cava.conf").toString().replace("file://", "")]
+        command: ["cava", "-p", Quickshell.shellPath("services/cava.conf")]
         stdout: SplitParser {
-            onRead: line => root.bars = line.split(";").filter(s => s !== "").map(v => v / 100)
+            onRead: line => {
+                if (line === root._last) { if (root.beatOn) root.pulse(); return; } // local: pulse — a held level still has to fall
+                root._last = line;
+                const parts = line.split(";");
+                const out = [];
+                for (let i = 0; i < parts.length; i++) {
+                    if (parts[i] !== "") out.push(+parts[i] * 0.01);
+                }
+                if (out.length) root.bars = out;
+            }
         }
-        onRunningChanged: if (!running) { root.bars = Array(8).fill(0); root.bass = 0; } // local: bass
+        onRunningChanged: if (!running) { root._last = ""; root.bars = [0, 0, 0, 0, 0, 0, 0, 0]; root.bass = 0; } // local: bass
     }
 }

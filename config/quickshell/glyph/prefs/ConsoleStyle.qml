@@ -4,7 +4,7 @@ import qs.components
 
 // local: STYLE in the console (prefs/Console.qml): where each colour of the palette lands, and its terminal — of the swatch under
 // the pointer or in focus, else the one on now. Right: where colour comes from, the theme, then what that source offers: the
-// wallpaper's tones and variants, or the palettes by group (Theme.styles, the same as the launcher's style). Swatches go by index,
+// wallpaper's tones and variants, or the palettes by group (Theme.buildStyles(), the same as the launcher's style). Swatches go by index,
 // so a pick doesn't rebuild them and focus stays
 Item {
     id: root
@@ -19,7 +19,8 @@ Item {
     readonly property string name: hot?.it?.name ?? (paint === "scheme" ? (Theme.pal.group === "more" ? "" : Theme.pal.group + " ") + Theme.pal.name : wall ? Theme.pal.name : "nothing")
     readonly property string from: hot ? "↵ sets it" : paint === "scheme" ? "palette" : wall ? "from the wallpaper" : "black · white dots · one red"
     readonly property string head: `desktop · ${paint === "scheme" ? (Theme.pal.group === "more" ? "" : Theme.pal.group + " ") + Theme.pal.name : wall ? Theme.pal.name : "nothing"} · ${Theme.light ? "light" : "dark"}`
-    function block(h) { return Theme.styles.find(b => b.head === h)?.items ?? []; }
+    readonly property var styles: Theme.buildStyles()
+    function block(h) { return styles.find(b => b.head === h)?.items ?? []; }
     function peek(sw) {
         if (sw.peek) hot = sw;
         else if (hot === sw) hot = null;
@@ -162,11 +163,11 @@ Item {
             visible: Theme.state.paint === "scheme"
             spacing: 12
             Repeater {
-                model: Theme.state.paint === "scheme" ? Theme.styles.length - 2 : 0
+                model: Theme.state.paint === "scheme" ? root.styles.length - 2 : 0
                 Row {
                     id: grp
                     required property int index
-                    readonly property var b: Theme.styles[index + 1] ?? ({ head: "", items: [] })
+                    readonly property var b: root.styles[index + 1] ?? ({ head: "", items: [] })
                     spacing: 20
                     Lb { anchors.verticalCenter: parent.verticalCenter; width: 150; text: grp.b.head; px: 13; color: Theme.fg }
                     Flow {

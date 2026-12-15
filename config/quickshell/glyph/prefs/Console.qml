@@ -26,6 +26,7 @@ PanelWindow {
     id: root
 
     signal wallRequested
+    Binding { target: Media; property: "prefsTracking"; value: root.visible }
 
     property bool narrow: false // set at open, by the screen it opens on
     property real guessW: 2580  // that screen in design px, until the stage has its own size
