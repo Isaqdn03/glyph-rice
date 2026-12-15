@@ -35,14 +35,9 @@ ShellRoot {
         onPortalRequested: vpn.requestSignIn()
     }
     LazyPanel { id: power; url: "power/Power.qml" }
-    property int lastPrefsSel: 6 // local: the Console starts on display
-    LazyPanel { id: prefs; url: "prefs/Console.qml"; unloadDelay: 60000 } // local: prefs as a console; Prefs.qml stays, unused
-    Connections {
-        target: prefs.item
-        ignoreUnknownSignals: true
-        function onWallRequested() { walls.open(); }
-        function onSelChanged() { if (prefs.item) shell.lastPrefsSel = prefs.item.sel; }
-    }
+    // local: prefs as a console (prefs/Console.qml), loaded at start like Quick: it opens faster and remembers where it was.
+    // Prefs.qml stays, unused
+    Console { id: prefs; onWallRequested: walls.open() }
     Glyph {}
     Buds {}
     LazyPanel { id: cal; url: "cal/Cal.qml" }
@@ -232,7 +227,6 @@ ShellRoot {
             source: Qt.resolvedUrl(lp.url)
             onItemChanged: {
                 if (!item) return;
-                if (lp === prefs && item.sel !== undefined) item.sel = shell.lastPrefsSel;
                 if (lp.pending === "open") {
                     lp.pending = "";
                     item.open();
