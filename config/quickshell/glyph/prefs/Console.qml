@@ -10,6 +10,7 @@ import qs
 import qs.components
 import qs.services
 import qs.settings
+import "../bento.js" as Bento
 
 // local: prefs as a console ("D · Console", prefs-console-handoff.md in the repo root). It opens on the wall: all 13
 // sections at once, fixed modules on a lettered 5 × 3 grid, each a tiny instrument and its live numbers — nothing on it
@@ -162,13 +163,19 @@ PanelWindow {
     readonly property string monModel: Quickshell.screens.find(s => s.name === mon)?.model || mon
 
     // ---- lists of ids in Theme.state: home's widgets, the deck, the tray (as Prefs.qml). Edit a copy — JsonAdapter writes the file on
-    // assignment. They return the new cursor. Widgets are this screen's: with several screens an edit gives it its own set ----
+    // assignment. They return the new cursor. Widgets go by id through bento.js instead (ConsoleHome): their list has "" for a gap ----
     function list(key) { return key === "widgets" ? Theme.scr(mon, "widgets") : Theme.state[key]; }
     function edit(key, f) {
         const a = list(key).slice();
         f(a);
-        if (key === "widgets" && (multi || Theme.own(mon)?.widgets)) Theme.setScr(mon, "widgets", a);
-        else Theme.state[key] = a;
+        Theme.state[key] = a;
+    }
+    // this screen's widgets: with several screens an edit gives it its own set; nothing changed — nothing written
+    function setWidgets(next) {
+        const a = list("widgets");
+        if (next.length === a.length && next.every((v, i) => v === a[i])) return;
+        if (multi || Theme.own(mon)?.widgets) Theme.setScr(mon, "widgets", next);
+        else Theme.state.widgets = next;
     }
     function move(key, i, to) {
         if (to < 0 || to >= list(key).length || to === i) return i;
@@ -213,20 +220,8 @@ PanelWindow {
     }
 
     // ---- what the modules read ----
-    // home's bento on this screen, packed like Home: left to right, a widget that doesn't fit its row starts the next
-    readonly property var cells: {
-        let row = 0, col = 0;
-        return Theme.scr(mon, "widgets").map((w, i) => {
-            const span = Theme.kinds[w] ?? 1;
-            if (col + span > 3) {
-                row++;
-                col = 0;
-            }
-            const c = { id: w, i, row, col, span, fits: row < 3 };
-            col += span;
-            return c;
-        });
-    }
+    // home's bento on this screen, packed by the same code as Home: { id, row, col, span, fits }
+    readonly property var cells: Bento.pack(list("widgets"), Theme.kinds).cells
     readonly property int used: cells.filter(c => c.fits).reduce((a, c) => a + c.span, 0)
     readonly property int offGrid: cells.filter(c => !c.fits).length
     readonly property var rounds: ["weather", "cpu", "ram", "gpu", "disk", "battery", "buds", "cava"] // as Prefs draws them
@@ -1824,7 +1819,7 @@ PanelWindow {
                 Repeater {
                     model: root.cur < 0 ? [["←↑↓→", "module"], ["↵", "open it"], ["tab", "straight to its keys"], ["click", "open"]]
                         : (({
-                            0: [["tab", "next key"], ["↵ · space", "press"], ["←→", "pick a cell"], ["shift ←→", "move it"], ["drag", "swap cells"]],
+                            0: [["tab", "next key"], ["↵ · space", "press"], ["←→", "pick a widget"], ["shift ←↑↓→", "move it"], ["drag", "place · park · remove"]],
                             1: [["tab", "next key"], ["↵ · space", "press"], ["shift ←→", "reorder"], ["drag", "along the strip"]],
                             2: [["tab", "next key"], ["↵ · space", "press"], ["←→", "along a bank"], ["shift ←→", "reorder the tray"], ["drag", "along the bar"]],
                             3: [["tab", "next key"], ["↵ · space", "press"]],
