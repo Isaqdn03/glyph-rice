@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.settings
 import "schemes.js" as Schemes
+import "bento.js" as Bento
 
 // glyph: чёрный, белые точки, один красный. Палитра, шрифты, движение, состояние (тема, тишина) и вид hypr/kitty — здесь
 Singleton {
@@ -200,7 +201,7 @@ Singleton {
     // как в Rules: apply() на старте должен видеть glyph.json, а не умолчания
     Component.onCompleted: stateFile.waitForJob()
     Component.onDestruction: {
-        if (stateSave.running) { stateSave.stop(); stateFile.writeAdapter(); }
+        if (stateSave.running) { stateSave.stop(); stateFile.writeAdapter(); stateFile.waitForJob(); }
     }
     Timer { id: stateSave; interval: 300; onTriggered: stateFile.writeAdapter() }
 
@@ -210,7 +211,7 @@ Singleton {
         blockLoading: true
         atomicWrites: true
         watchChanges: true
-        onFileChanged: reload()
+        onFileChanged: if (!stateSave.running) reload()
         // дебаунс записи: серия нажатий/уведомлений пишется одним атомарным проходом
         onAdapterUpdated: stateSave.restart()
         onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter(); }
@@ -256,6 +257,7 @@ Singleton {
             property var gameAuto: null    // local: services/Game — what game mode and dnd were before it, null when it's not holding them
             property string gif: ""        // гифка плитки-кота (services/Gifs), путь; пусто — первая в папке
             property string gifDir: ""     // пусто — ~/Pictures/Gifs
+            property var mirrorPrefs: ({}) // зеркало веб-камеры (mirror/Mirror)
             property int rounding: 20      // окна hypr
             property int corners: 100      // углы панелей шелла, % от своих; круги остаются кругами (Theme.corner)
             property var glass: ({})       // прозрачность Lucent по элементам: { bar, deck, widgets, term, quick, panels, island }
@@ -285,6 +287,8 @@ Singleton {
 
     // виджеты бенто: id → ширина в ячейках (сетка 3 колонки × 3 ряда по 220). Не влезло — не показывается
     readonly property var kinds: ({ weather: 1, calendar: 1, cpu: 1, ram: 1, gpu: 1, disk: 1, battery: 1, buds: 1, player: 2, system: 3, cat: 1, cava: 1 })
+    function packWidgets(ids) { return Bento.pack(ids, kinds).cells; }
+    function shownWidgets(screenName) { return Bento.pack(scr(screenName, "widgets"), kinds).placed.map(c => c.id); }
     // секции deck
     readonly property var decks: ["clock", "weather", "perf", "net", "media"]
     // трей бара
@@ -382,12 +386,12 @@ Singleton {
         Quickshell.execDetached(["bash", "-c", `t=$1 o=$2; shift 2
 roots=()
 for d in "$t" "$HOME/.config/quickshell"/*/term "$(dirname "$o")"; do
-    r=$(readlink -f "$d" 2>/dev/null) && roots+=("$r")
+    r=$(readlink -m "$d" 2>/dev/null) && roots+=("$r")
 done
 ours() {
     [ -L "$1" ] || { [ ! -e "$1" ]; return; }
     local p r
-    p=$(readlink -f "$1") || return 0
+    p=$(readlink -m "$1" 2>/dev/null) || return 1
     for r in "\${roots[@]}"; do
         case $p in "$r"/*) return 0 ;; esac
     done
@@ -395,7 +399,10 @@ ours() {
 }
 for f in gtk-3.0/gtk.css gtk-4.0/gtk.css qtengine.colors; do
     l=$HOME/.config/$f
+    p=$(dirname "$l")
+    [ ! -L "$p" ] || ours "$p" || continue
     ours "$l" || continue
+    mkdir -p "$p"
     if [ $# -gt 0 ]; then mkdir -p "$(dirname "$o/$f")" && sed "$@" "$t/$f" > "$o/$f" && ln -sfn "$o/$f" "$l"; else ln -sfn "$t/$f" "$l"; fi
 done`,
             "bash", Quickshell.shellPath("term"), riceState + "/glyph"].concat(sed));

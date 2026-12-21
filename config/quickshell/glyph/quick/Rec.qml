@@ -6,21 +6,20 @@ import qs.components
 // Живут в Theme.state, их же берёт запись из скриншотилки (Sys.recArgs)
 Rectangle {
     id: root
-    signal touched // любой клик внутри — панель приколота
     signal start
 
     readonly property var st: Theme.state
 
-    height: list.height + 32
-    radius: Theme.corner(30)
+    height: list.height + 28
+    radius: Theme.corner(28)
     color: Theme.tile("quick")
 
     Column {
         id: list
-        x: 16
-        y: 16
-        width: parent.width - 32
-        spacing: 8
+        x: 14
+        y: 14
+        width: parent.width - 28
+        spacing: 6
 
         Lb { x: 4; text: "recording · ~/videos" }
 
@@ -33,8 +32,8 @@ Rectangle {
         // старт/стоп; идёт запись — красная точка, единственное красное на панели
         Rectangle {
             width: list.width
-            height: 54
-            radius: Theme.corner(27)
+            height: 44
+            radius: Theme.corner(22)
             color: Theme.fg
             Row {
                 anchors.centerIn: parent
@@ -55,7 +54,7 @@ Rectangle {
         property int cur
         signal picked(int i)
         width: list.width
-        height: 44
+        height: 36
         Lb { x: 4; anchors.verticalCenter: parent.verticalCenter; text: ch.label; px: 10 }
         Rectangle {
             id: track
@@ -84,7 +83,7 @@ Rectangle {
                     width: track.cell
                     height: track.height
                     Lb { anchors.centerIn: parent; px: 10; text: cell.modelData; color: ch.cur === cell.index ? Theme.ink : Theme.grey }
-                    TapHandler { onTapped: { root.touched(); ch.picked(cell.index); } }
+                    TapHandler { onTapped: ch.picked(cell.index) }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }

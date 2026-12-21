@@ -10,6 +10,7 @@ import "deck"
 import "glyph"
 import "home"
 import "note"
+// import "prefs" и "shot" нужны для регистрации типов поддиректорий в движке QML при загрузке через LazyLoader по URL
 import "prefs"
 import "quick"
 import "settings"
@@ -33,6 +34,7 @@ ShellRoot {
         onPowerRequested: power.open()
         onSettingsRequested: prefs.open()
         onPortalRequested: vpn.requestSignIn()
+        onMirrorRequested: webcam.toggle()
     }
     LazyPanel { id: power; url: "power/Power.qml" }
     // local: prefs as a console (prefs/Console.qml), loaded at start like Quick: it opens faster and remembers where it was.
@@ -44,11 +46,15 @@ ShellRoot {
     LazyPanel { id: clip; url: "clip/Clip.qml" }
     NoteReminders { id: noteReminders }
     LazyPanel { id: note; url: "note/Note.qml"; keepAlive: !!(item?.busy) }
-    Binding { target: note.item; property: "reminders"; value: noteReminders; when: !!note.item }
     LazyPanel { id: charms; url: "charms/Charms.qml" }
     Deck { id: deck }
     LazyPanel { id: shot; url: "shot/Shot.qml"; keepAlive: !!(item?.visible) }
     Vpn { id: vpn; wifiNetwork: Sys.wifiNet }
+    LazyPanel {
+        id: webcam
+        url: "mirror/Mirror.qml"
+        onLoadFailed: Quickshell.execDetached(["notify-send", "-a", "Glyph", "Mirror unavailable", "Install qt6-multimedia and a backend (e.g. qt6-multimedia-ffmpeg)"])
+    }
     LazyPanel { id: walls; url: "wall/Walls.qml" }
     Agents { id: agents } // local: Super+U agent usage card
     Top { id: top } // local: Super+B process manager (top/Top.qml)
@@ -114,7 +120,7 @@ ShellRoot {
     Timer { id: paint; interval: 300; onTriggered: { Theme.apply(); Theme.apps(); } }
     // тона обоев (Theme.pick) — здесь, не в Theme: его грузит и лок, ему хватает готовых из glyph.json.
     // Запускаем только когда обои реально сменились (tonesWall !== Theme.wall), а не на каждом старте шелла
-    readonly property bool needQuantize: !!Theme.wall && (Theme.state.tonesWall !== Theme.wall || !Theme.state.tones.length)
+    readonly property bool needQuantize: !!Theme.wall && Theme.state.tonesWall !== Theme.wall
     ColorQuantizer {
         source: shell.needQuantize ? Theme.url(Theme.wallSrc(Theme.wall)) : ""
         depth: 4
@@ -146,8 +152,8 @@ ShellRoot {
     // Игровой — то же и ещё анимации
     Connections {
         target: Rules.store
-        function onUltraChanged() { Theme.applyHypr(); }
-        function onGameChanged() { Theme.hypr([Rules.motionLua(), Theme.hyprLua()].join("\n")); }
+        function onUltraChanged() { Theme.applyHypr(); if (Theme.isGlass("term")) Theme.applyKitty(); }
+        function onGameChanged() { Theme.hypr([Rules.motionLua(), Theme.hyprLua()].join("\n")); if (Theme.isGlass("term")) Theme.applyKitty(); }
     }
     readonly property bool autoGame: Game.on // local: starts services/Game (a fullscreen game turns on game mode and dnd)
     readonly property bool rgbLit: Rgb.lit // local: starts services/Rgb (the case lights follow the accent)
@@ -178,6 +184,7 @@ ShellRoot {
     Shortcut { name: "clip"; description: "clipboard"; onPressed: clip.toggle() }
     Shortcut { name: "note"; description: "quick note"; onPressed: note.toggle() }
     Shortcut { name: "charms"; description: "emoji, kaomoji, symbols"; onPressed: charms.toggle() }
+    Shortcut { name: "mirror"; description: "webcam mirror"; onPressed: webcam.toggle() }
     Shortcut { name: "wall"; description: "wallpapers"; onPressed: walls.toggle() }
     Shortcut { name: "agents"; description: "agent usage: claude, codex"; onPressed: agents.toggle() } // local
     Shortcut { name: "top"; description: "processes"; onPressed: top.toggle() } // local
@@ -195,10 +202,19 @@ ShellRoot {
         property int unloadDelay: 350
         property bool loaded: false
         property string pending: ""
+        signal loadFailed()
         readonly property var item: loader.item
         readonly property bool visible: !!loader.item?.visible
 
         function cancelUnload() { unloadT.stop(); }
+        function checkFailed() {
+            if (lp.loaded && !loader.loading && !loader.item) {
+                lp.loaded = false;
+                lp.pending = "";
+                lp.loadFailed();
+            }
+        }
+        onLoadedChanged: if (loaded) Qt.callLater(checkFailed)
         function open() {
             unloadT.stop();
             if (loader.item) { loader.item.open(); return; }
@@ -207,11 +223,18 @@ ShellRoot {
         }
         function close() {
             pending = "";
-            if (loader.item) loader.item.close();
+            if (loader.item) {
+                loader.item.close();
+                maybeUnload();
+            }
         }
         function toggle() {
             unloadT.stop();
-            if (loader.item) { loader.item.toggle(); return; }
+            if (loader.item) {
+                loader.item.toggle();
+                maybeUnload();
+                return;
+            }
             pending = "open";
             loaded = true;
         }
@@ -225,14 +248,21 @@ ShellRoot {
             id: loader
             active: lp.loaded
             source: Qt.resolvedUrl(lp.url)
+            onLoadingChanged: if (!loading) lp.checkFailed()
             onItemChanged: {
                 if (!item) return;
+                if (lp === note) item.reminders = noteReminders;
+                if (lp === webcam) item.settings = Theme.state;
                 if (lp.pending === "open") {
                     lp.pending = "";
                     item.open();
                 } else if (lp.pending === "peek") {
+                    const target = lp.peekTarget;
+                    lp.peekTarget = null;
                     lp.pending = "";
-                    item.peek(lp.peekTarget);
+                    item.peek(target);
+                } else {
+                    lp.maybeUnload();
                 }
             }
         }

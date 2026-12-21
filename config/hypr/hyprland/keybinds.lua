@@ -35,6 +35,7 @@ hl.bind("SUPER + I", hl.dsp.global("shell:settings"))
 hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
 hl.bind("SUPER + P", hl.dsp.global("shell:pact"))
 hl.bind("SUPER + A", hl.dsp.global("shell:quick")) -- быстрые настройки glyph
+hl.bind("SUPER + CTRL + M", hl.dsp.global("shell:mirror")) -- зеркало веб-камеры
 hl.bind("SUPER + SHIFT + W", hl.dsp.global("shell:wall")) -- обои glyph
 hl.bind("SUPER + B", hl.dsp.global("shell:top")) -- local: processes (quickshell/glyph/top); again = close
 hl.bind(vars.kbSession, hl.dsp.global("shell:power"))
