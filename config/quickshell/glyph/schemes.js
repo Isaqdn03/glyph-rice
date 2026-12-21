@@ -48,25 +48,38 @@ const ALL = [
       ansi: ["#16161D", "#C34043", "#76946A", "#C0A36E", "#7E9CD8", "#957FB8", "#6A9589", "#C8C093", "#727169", "#E82424", "#98BB6C", "#E6C384", "#7FB4CA", "#938AA9", "#7AA89F", "#DCD7BA"] },
     // local: near-black, mostly grey ones. Vesper: greys from vesper.nvim, ansi from iTerm2-Color-Schemes (kitty-themes'
     // is all orange). Oxocarbon: greys are IBM Carbon's, ansi from oxocarbon-kitty (not in kitty-themes); pink is its alarm.
-    // phosphor: monochrome CRT screens, made here in oklch. Greys are the glow dimmed, the terminal stays near its hue
-    // (±14°) and steps in lightness, so it reads as one colour; red is the only other hue
     { id: "vesper", name: "vesper", group: "more", light: false,
       c: ["#000000", "#101010", "#232323", "#343434", "#505050", "#8B8B8B", "#FFFFFF"], accent: "#FFC799", red: "#FF8080",
       ansi: ["#101010", "#F5A191", "#90B99F", "#E6B99D", "#ACA1CF", "#E29ECA", "#EA83A5", "#A0A0A0", "#7E7E7E", "#FF8080", "#99FFE4", "#FFC799", "#B9AEDA", "#ECAAD6", "#F591B2", "#FFFFFF"] },
     { id: "oxocarbon", name: "oxocarbon", group: "more", light: false,
       c: ["#131313", "#161616", "#262626", "#393939", "#525252", "#8D8D8D", "#DDE1E6"], accent: "#78A9FF", red: "#EE5396",
       ansi: ["#262626", "#FF7EB6", "#42BE65", "#82CFFF", "#33B1FF", "#EE5396", "#3DDBD9", "#DDE1E6", "#393939", "#FF7EB6", "#42BE65", "#82CFFF", "#33B1FF", "#EE5396", "#3DDBD9", "#FFFFFF"] },
-    { id: "phosphor-amber", name: "amber", group: "phosphor", light: false,
-      c: ["#040201", "#0F0A05", "#1F170D", "#322718", "#6A502E", "#B48952", "#FFDBAE"], accent: "#FFB756", red: "#F84E3A",
-      ansi: ["#1F170D", "#C16E20", "#E5AD43", "#FFCE88", "#9B6400", "#D88A35", "#F1BF53", "#D6B894", "#6A502E", "#E78017", "#FFC761", "#FFEBD0", "#BA7900", "#FE9E2F", "#FFDD98", "#FFEBD3"] },
-    { id: "phosphor-green", name: "green", group: "phosphor", light: false,
-      c: ["#010301", "#070D07", "#111B11", "#1E2D1F", "#3D5F3E", "#6AA36B", "#BFF1BF"], accent: "#6BE774", red: "#F84B4B",
-      ansi: ["#111B11", "#659825", "#5DD388", "#8AF39F", "#258732", "#6EB44F", "#64E59F", "#A3CAA4", "#3D5F3E", "#75B420", "#5EF296", "#C8FFD0", "#28A439", "#7CD154", "#83FFB9", "#D8F9D8"] },
-    { id: "phosphor-ice", name: "ice", group: "phosphor", light: false,
-      c: ["#010304", "#050D0F", "#0E1A1F", "#192C32", "#305C6A", "#549EB5", "#B2ECFF"], accent: "#6AD8F9", red: "#F55A7D",
-      ansi: ["#111A1D", "#3795A0", "#78C3E4", "#9CE4FF", "#257D95", "#55ADBE", "#8BD2F7", "#A3C4CF", "#3C5B64", "#39B1BE", "#91DDFF", "#D8F4FF", "#2797B5", "#5AC9DE", "#BFE8FF", "#D8F4FE"] }
+    // local: ports. ayu, one dark, night owl, flexoki: their own editor colours; osaka jade, ristretto, ethereal: from
+    // Omarchy's colors.toml. Greys a theme doesn't publish are stepped between its own; osaka's yellow is its bright one
+    // (the normal is green, and ansi 3 is the shell's warning)
+    { id: "ayu", name: "ayu", group: "more", light: false,
+      c: ["#080B10", "#0D1017", "#161A24", "#252B37", "#3D4553", "#6C7689", "#BFBDB6"], accent: "#E6B450", red: "#D95757",
+      ansi: ["#161A24", "#F07178", "#AAD94C", "#FFB454", "#59C2FF", "#D2A6FF", "#95E6CB", "#BFBDB6", "#565B66", "#F28779", "#C2E574", "#FFCC66", "#73D0FF", "#DFBFFF", "#B8F0DC", "#FCF8EC"] },
+    { id: "onedark", name: "one dark", group: "more", light: false,
+      c: ["#21252B", "#282C34", "#31353F", "#3E4451", "#545862", "#848B98", "#ABB2BF"], accent: "#61AFEF", red: "#E06C75",
+      ansi: ["#3F4451", "#E06C75", "#98C379", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#ABB2BF", "#5C6370", "#FF616E", "#A5E075", "#F0A45D", "#4DC4FF", "#DE73FF", "#4CD1E0", "#E6E6E6"] },
+    { id: "nightowl", name: "night owl", group: "more", light: false,
+      c: ["#010E1A", "#011627", "#0B2942", "#1D3B53", "#3B5569", "#7C96AB", "#D6DEEB"], accent: "#7FDBCA", red: "#EF5350",
+      ansi: ["#1D3B53", "#EF5350", "#22DA6E", "#ADDB67", "#82AAFF", "#C792EA", "#21C7A8", "#D6DEEB", "#637777", "#FF6F6C", "#5BE693", "#FFEB95", "#A2BFFC", "#DDB3F5", "#7FDBCA", "#FFFFFF"] },
+    { id: "flexoki", name: "flexoki", group: "more", light: false,
+      c: ["#080707", "#100F0F", "#1C1B1A", "#343331", "#575653", "#878580", "#CECDC3"], accent: "#3AA99F", red: "#D14D41",
+      ansi: ["#282726", "#D14D41", "#879A39", "#D0A215", "#4385BE", "#CE5D97", "#3AA99F", "#CECDC3", "#6F6E69", "#E8705F", "#A0AF54", "#DFB431", "#66A0C8", "#E47DA8", "#5ABDAC", "#FFFCF0"] },
+    { id: "osaka-jade", name: "osaka jade", group: "more", light: false,
+      c: ["#0B1310", "#111C18", "#1A2A23", "#23372B", "#3F5448", "#7B9485", "#C1C497"], accent: "#2DD5B7", red: "#FF5345",
+      ansi: ["#23372B", "#FF5345", "#549E6A", "#E5C736", "#509475", "#D2689C", "#2DD5B7", "#C1C497", "#53685B", "#DB9F9C", "#63B07A", "#E5C736", "#ACD4CF", "#75BBB3", "#8CD3CB", "#F6F5DD"] },
+    { id: "ristretto", name: "ristretto", group: "more", light: false,
+      c: ["#211C1C", "#2C2525", "#403838", "#5B5353", "#72696A", "#948A8B", "#E6D9DB"], accent: "#F9CC6C", red: "#FD6883",
+      ansi: ["#403838", "#FD6883", "#ADDA78", "#F9CC6C", "#F38D70", "#A8A9EB", "#85DACC", "#E6D9DB", "#948A8B", "#FF8297", "#C8E292", "#FCD675", "#F8A788", "#BEBFFD", "#9BF1E1", "#F1E5E7"] },
+    { id: "ethereal", name: "ethereal", group: "more", light: false,
+      c: ["#030612", "#060B1E", "#121A36", "#222C50", "#3C486D", "#6D7DB6", "#FFCEAD"], accent: "#7D82D9", red: "#ED5B5A",
+      ansi: ["#222C50", "#ED5B5A", "#92A593", "#E9BB4F", "#7D82D9", "#C89DC1", "#A3BFD1", "#F99957", "#6D7DB6", "#FAAAA9", "#C4CFC4", "#F7DC9C", "#C2C4F0", "#EAD7E7", "#DFEAF0", "#FFCEAD"] }
 ];
-const GROUPS = ["catppuccin", "rosé pine", "gruvbox", "more", "phosphor"]; // local: phosphor
+const GROUPS = ["catppuccin", "rosé pine", "gruvbox", "more"];
 
 // ---- обои → палитра, как dynamic в caelestia (material you). Тон обоев — исходный цвет, вариант решает, куда повернуть оттенок
 // акцента и сколько цвета дать ему и серым. Раскладка — от base (палитра nothing той же темы): серые той же светлоты, акцент —

@@ -157,8 +157,8 @@ Item {
                 }
             }
         }
-        // the palettes, a row per group, as close as the keys in a row and lower than the keys above (56, not 72): seven
-        // in "more" wrap, and on the wide board there's no shrinking to fit
+        // the palettes, a row per group, as close as the keys in a row, lower and narrower than the keys above (56 high, from
+        // 100 wide): "more" has to stay at two lines — on the wide board there's no shrinking to fit
         Column {
             visible: Theme.state.paint === "scheme"
             spacing: 12
@@ -175,7 +175,7 @@ Item {
                         spacing: 12
                         Repeater {
                             model: grp.b.items.length
-                            Swatch { list: grp.b.items; implicitHeight: 56 }
+                            Swatch { list: grp.b.items; implicitHeight: 56; minW: 100 }
                         }
                     }
                 }
