@@ -47,13 +47,14 @@ const ALL = [
       c: ["#16161D", "#1F1F28", "#2A2A37", "#363646", "#54546D", "#727169", "#DCD7BA"], accent: "#7E9CD8", red: "#E82424",
       ansi: ["#16161D", "#C34043", "#76946A", "#C0A36E", "#7E9CD8", "#957FB8", "#6A9589", "#C8C093", "#727169", "#E82424", "#98BB6C", "#E6C384", "#7FB4CA", "#938AA9", "#7AA89F", "#DCD7BA"] },
     // local: near-black, mostly grey ones. Vesper: greys from vesper.nvim, ansi from iTerm2-Color-Schemes (kitty-themes'
-    // is all orange). Oxocarbon: greys are IBM Carbon's, ansi from oxocarbon-kitty (not in kitty-themes); pink is its alarm.
+    // is all orange). Oxocarbon: greys are IBM Carbon's, ansi from oxocarbon-kitty (not in kitty-themes); pink is its alarm;
+    // its text and terminal whites are kanagawa's cream, not Carbon's cold white.
     { id: "vesper", name: "vesper", group: "more", light: false,
       c: ["#000000", "#101010", "#232323", "#343434", "#505050", "#8B8B8B", "#FFFFFF"], accent: "#FFC799", red: "#FF8080",
       ansi: ["#101010", "#F5A191", "#90B99F", "#E6B99D", "#ACA1CF", "#E29ECA", "#EA83A5", "#A0A0A0", "#7E7E7E", "#FF8080", "#99FFE4", "#FFC799", "#B9AEDA", "#ECAAD6", "#F591B2", "#FFFFFF"] },
     { id: "oxocarbon", name: "oxocarbon", group: "more", light: false,
-      c: ["#131313", "#161616", "#262626", "#393939", "#525252", "#8D8D8D", "#DDE1E6"], accent: "#78A9FF", red: "#EE5396",
-      ansi: ["#262626", "#FF7EB6", "#42BE65", "#82CFFF", "#33B1FF", "#EE5396", "#3DDBD9", "#DDE1E6", "#393939", "#FF7EB6", "#42BE65", "#82CFFF", "#33B1FF", "#EE5396", "#3DDBD9", "#FFFFFF"] },
+      c: ["#131313", "#161616", "#262626", "#393939", "#525252", "#8D8D8D", "#DCD7BA"], accent: "#78A9FF", red: "#EE5396",
+      ansi: ["#262626", "#FF7EB6", "#42BE65", "#82CFFF", "#33B1FF", "#EE5396", "#3DDBD9", "#C8C093", "#393939", "#FF7EB6", "#42BE65", "#82CFFF", "#33B1FF", "#EE5396", "#3DDBD9", "#DCD7BA"] },
     // local: ports. ayu, one dark, night owl, flexoki: their own editor colours; osaka jade, ristretto, ethereal: from
     // Omarchy's colors.toml. Greys a theme doesn't publish are stepped between its own; osaka's yellow is its bright one
     // (the normal is green, and ansi 3 is the shell's warning)
