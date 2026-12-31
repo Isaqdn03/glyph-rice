@@ -340,7 +340,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: Theme.bg
-        opacity: root.t * (root.floats ? 0.8 : 1)
+        opacity: root.t * (root.floats ? 0.9 : 1)
         MouseArea { anchors.fill: parent; onClicked: stage.forceActiveFocus() }
     }
 
