@@ -10,6 +10,7 @@ Item {
     property int n: 44
     property real f: 1
     property real dot: 6
+    property bool sharp: false // local: square dots
     property color on: Theme.fg
     property color off: Theme.s3
     property bool animate: true
@@ -30,7 +31,7 @@ Item {
             y: root.height / 2 * (1 + Math.sin(a)) - height / 2
             width: root.dot
             height: root.dot
-            radius: root.dot / 2
+            radius: root.sharp ? 0 : root.dot / 2 // local
             color: k <= 0 ? root.off : k >= 1 ? root.on
                 : Qt.rgba(root.off.r + (root.on.r - root.off.r) * k,
                           root.off.g + (root.on.g - root.off.g) * k,

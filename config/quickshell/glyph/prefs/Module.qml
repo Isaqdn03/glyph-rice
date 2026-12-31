@@ -15,6 +15,7 @@ Item {
     property string extra // after the name, mute: "· hyprland"
     property bool on      // selected
     property bool floats  // over the desktop: solid, and it answers the pointer
+    property bool awake   // … once the pointer has moved, not one resting there as it opened
     default property alias body: body.data
     signal opened
     readonly property bool hot: hov.hovered
@@ -34,7 +35,7 @@ Item {
         id: card
         width: parent.width
         height: parent.height
-        property real up: root.floats && root.hot ? 1 : 0
+        property real up: root.floats && root.awake && root.hot ? 1 : 0
         Behavior on up { enabled: Rules.moving; NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
         scale: 1 + 0.025 * up
         transform: Translate { x: -7 * card.up; y: -9 * card.up }
@@ -45,18 +46,38 @@ Item {
             border { width: 1; color: root.hot ? Theme.mute : Theme.s2 }
             Behavior on border.color { ColorAnimation { duration: Theme.t } }
         }
-        Brackets { anchors.fill: parent; color: root.floats && root.hot ? Theme.fg : Theme.grey; reach: root.floats && root.hot; near: hov.point.position }
+        Brackets { anchors.fill: parent; color: root.floats ? Theme.fg : Theme.grey; reach: root.floats && root.awake && root.hot; near: hov.point.position }
 
         Row {
             x: 20
             y: 16
             spacing: 14
+            visible: !root.floats
             Lb { text: root.tag; px: 13; color: Theme.mute }
             Lb { text: root.name; px: 13; color: Theme.fg }
             Lb { visible: !!root.extra; text: root.extra; px: 13; color: Theme.mute }
         }
+        // floating: the name in dots, lit in the accent when it's the one; where it sits, on the right
+        D {
+            visible: root.floats
+            x: 20
+            y: 18
+            text: root.name.toUpperCase()
+            font.pixelSize: 30
+            color: root.on ? Theme.accent : Theme.fg
+            Behavior on color { ColorAnimation { duration: 160 } }
+        }
+        Lb {
+            visible: root.floats
+            anchors { right: parent.right; rightMargin: 20 }
+            y: 20
+            px: 11
+            text: (root.extra ? root.extra.replace(/^· /, "") + "  " : "") + root.tag
+            color: Theme.mute
+        }
         Rectangle {
             id: led
+            visible: !root.floats
             anchors { right: parent.right; rightMargin: 20 }
             y: 22
             width: 8

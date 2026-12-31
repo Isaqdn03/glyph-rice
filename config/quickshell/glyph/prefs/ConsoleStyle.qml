@@ -50,7 +50,7 @@ Item {
                 Rectangle {
                     width: root.narrow ? 96 : 110
                     height: width
-                    radius: width / 2
+                    radius: Theme.soft(width / 2)
                     color: slot.col
                     border { width: 1; color: Theme.s3 }
                     Behavior on color { ColorAnimation { duration: Theme.t } }

@@ -114,7 +114,7 @@ Item {
                     Rectangle {
                         width: 8
                         height: 8
-                        radius: 4
+                        radius: Theme.soft(4)
                         color: root.barOn ? Govee.now : Theme.s3
                         opacity: root.barOn ? 0.3 + 0.7 * root.s.level / 100 : 1
                         Behavior on color { ColorAnimation { duration: Theme.t } }
@@ -156,7 +156,7 @@ Item {
                             Rectangle {
                                 width: 11
                                 height: 11
-                                radius: 5.5
+                                radius: Theme.soft(5.5)
                                 color: root.shows
                                 Behavior on color { ColorAnimation { duration: Theme.t } }
                             }
@@ -178,7 +178,7 @@ Item {
             Rectangle {
                 width: 18
                 height: 18
-                radius: 9
+                radius: Theme.soft(9)
                 color: root.shows
                 opacity: root.lamp ? (root.barOn ? 0.3 + 0.7 * root.s.level / 100 : 1) : Rgb.lit ? 0.3 + 0.7 * Rgb.gain : 1
                 Behavior on color { ColorAnimation { duration: Theme.t } }
@@ -303,7 +303,7 @@ Item {
                     required property int index
                     width: 58
                     height: 58
-                    radius: Theme.corner(8)
+                    radius: Theme.soft(Theme.corner(8))
                     color: Theme.s1
                     border { width: index === gifRow.sel ? 1.5 : 1; color: index === gifRow.sel ? Theme.fg : Theme.s3 }
                     GifDots { anchors { fill: parent; margins: 6 } path: th.modelData; bg: th.color; playing: gifRow.visible && root.live }

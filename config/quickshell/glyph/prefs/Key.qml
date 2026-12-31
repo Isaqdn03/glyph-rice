@@ -26,7 +26,7 @@ Rectangle {
     signal shifted(int d)
 
     readonly property bool ring: activeFocus || cursor || swatch && on
-    readonly property real r: Theme.corner(8)
+    readonly property real r: Theme.soft(Theme.corner(8))
 
     implicitWidth: Math.max(minW, lab.implicitWidth + 32)
     implicitHeight: 72
@@ -54,7 +54,7 @@ Rectangle {
     RectangularShadow {
         anchors.fill: lamp
         visible: root.on && !root.mom && !root.swatch
-        radius: 2
+        radius: Theme.soft(2)
         blur: 10
         color: Theme.fade(Theme.fg, 0.55)
     }
@@ -64,7 +64,7 @@ Rectangle {
         y: 13
         width: root.swatch ? 40 : 28
         height: root.swatch ? 8 : 4
-        radius: 2
+        radius: Theme.soft(2)
         color: root.swatch ? root.chip : root.mom ? "transparent" : root.on ? Theme.fg : Theme.s3
         border { width: root.mom ? 1 : 0; color: Theme.mute }
         Behavior on color { ColorAnimation { duration: Theme.t } }

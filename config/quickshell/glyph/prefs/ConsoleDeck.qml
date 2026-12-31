@@ -77,9 +77,9 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 54
                             height: 54
-                            radius: 27
+                            radius: Theme.soft(27)
                             color: Theme.s2
-                            Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Theme.fg }
+                            Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: Theme.soft(5); color: Theme.fg }
                         }
                         Lb { anchors.horizontalCenter: parent.horizontalCenter; text: slot.modelData; px: 10 }
                     }
@@ -112,7 +112,7 @@ Item {
             spacing: 6
             Repeater {
                 model: 24
-                Rectangle { width: 5; height: 5; radius: 2.5; color: Theme.state.deckHover ? Theme.fg : Theme.s3 }
+                Rectangle { width: 5; height: 5; radius: Theme.soft(2.5); color: Theme.state.deckHover ? Theme.fg : Theme.s3 }
             }
         }
         Column {
@@ -120,7 +120,7 @@ Item {
             spacing: 6
             Repeater {
                 model: 16
-                Rectangle { width: 5; height: 5; radius: 2.5; color: Theme.state.quickHover ? Theme.fg : Theme.s3 }
+                Rectangle { width: 5; height: 5; radius: Theme.soft(2.5); color: Theme.state.quickHover ? Theme.fg : Theme.s3 }
             }
         }
     }

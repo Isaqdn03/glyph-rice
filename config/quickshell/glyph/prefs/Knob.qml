@@ -65,7 +65,7 @@ Grid {
                 y: root.size / 2 + root.rad * Math.sin(a) - d / 2
                 width: d
                 height: d
-                radius: d / 2
+                radius: Theme.soft(d / 2)
                 color: index <= root.k ? root.dim ? Theme.mute : Theme.fg : root.activeFocus ? Theme.mute : Theme.s3
             }
         }
@@ -74,7 +74,7 @@ Grid {
             text: root.text
             font.pixelSize: root.numPx
             font.weight: Font.Bold
-            font.variableAxes: ({ "ROND": 100, "wght": 700 })
+            font.variableAxes: ({ "ROND": Theme.boxy ? 0 : 100, "wght": 700 })
             color: root.dim ? Theme.mute : Theme.fg
         }
 

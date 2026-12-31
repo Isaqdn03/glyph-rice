@@ -96,7 +96,7 @@ Item {
                     readonly property bool lit: !side.muted && index < Math.round(side.lv * 24)
                     width: root.narrow ? 10 : 12
                     height: width
-                    radius: width / 2
+                    radius: Theme.soft(width / 2)
                     color: lit ? index >= 20 ? Theme.red : Theme.fg : Theme.s3
                 }
             }
@@ -160,7 +160,7 @@ Item {
                 readonly property bool ring: view.activeFocus && index === view.at
                 width: view.width
                 height: 56
-                radius: Theme.corner(8)
+                radius: Theme.soft(Theme.corner(8))
                 color: on ? Theme.s2 : Theme.s1
                 border { width: ring ? 1.5 : 1; color: ring ? Theme.fg : hh.hovered ? Theme.mute : Theme.s3 }
                 Behavior on color { ColorAnimation { duration: Theme.t } }
@@ -169,7 +169,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 4
                     height: 22
-                    radius: 2
+                    radius: Theme.soft(2)
                     color: dv.on ? Theme.fg : Theme.s3
                 }
                 Text {

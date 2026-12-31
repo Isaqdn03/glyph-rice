@@ -77,9 +77,9 @@ Item {
                     y: root.across ? 16 : (parent.height - height) / 2
                     width: 40
                     height: 40
-                    radius: 20
+                    radius: Theme.soft(20)
                     color: Theme.s2
-                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: Theme.fg }
+                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: Theme.soft(4); color: Theme.fg }
                 }
                 Lb {
                     x: root.across ? (parent.width - width) / 2 : parent.width + 12
@@ -143,7 +143,7 @@ Item {
                         y: 8
                         width: root.across ? parent.width - 16 : 14
                         height: root.across ? 14 : parent.height - 16
-                        radius: Theme.corner(7)
+                        radius: Theme.soft(Theme.corner(7))
                         color: sc.hides ? "transparent" : Theme.fg
                         border { width: sc.hides ? 1 : 0; color: Theme.mute }
                     }

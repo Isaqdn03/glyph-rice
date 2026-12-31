@@ -161,7 +161,7 @@ Item {
                 spacing: 34
                 Repeater {
                     model: 16
-                    Rectangle { width: 6; height: 6; radius: 3; color: Theme.s3 }
+                    Rectangle { width: 6; height: 6; radius: Theme.soft(3); color: Theme.s3 }
                 }
             }
         }
@@ -241,7 +241,7 @@ Item {
         y: 396
         width: 404
         height: 112
-        radius: Theme.corner(8)
+        radius: Theme.soft(Theme.corner(8))
         color: over ? Theme.s2 : "transparent"
         border { width: over ? 1.5 : 1; color: over ? Theme.fg : root.from === "grid" ? Theme.mute : Theme.s2 }
         Behavior on color { ColorAnimation { duration: Theme.t } }
@@ -344,7 +344,7 @@ Item {
                     required property int index
                     width: 58
                     height: 58
-                    radius: Theme.corner(8)
+                    radius: Theme.soft(Theme.corner(8))
                     color: Theme.s1
                     border { width: index === Gifs.sel || gifStrip.activeFocus ? 1.5 : 1; color: index === Gifs.sel ? Theme.fg : Theme.s3 }
                     GifDots { anchors { fill: parent; margins: 6 } path: th.modelData; bg: th.color; playing: gifPick.visible && root.live }

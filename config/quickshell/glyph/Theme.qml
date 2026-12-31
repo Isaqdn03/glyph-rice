@@ -195,6 +195,8 @@ Singleton {
     function rim(part) { return isGlass(part) ? fade(fg, light ? 0.14 : 0.16) : s2; }
     // радиус угла панели, плитки, пилюли — по настройке corners (prefs → WINDOWS → panels): 0 прямые, 100 как задумано
     function corner(px) { return px * st.corners / 100; }
+    readonly property bool boxy: st.prefsFloat // local: a floating prefs is square: its dots, corners and type
+    function soft(px) { return boxy ? 0 : px; } // local: a radius in it
     // часы по настройке 12/24: «09» или «9»
     function hh(d) { const h = d.getHours(); return st.clock24 ? String(h).padStart(2, "0") : String(h % 12 || 12); }
     function hex(c) { return c.toString().slice(1, 7).toUpperCase(); }

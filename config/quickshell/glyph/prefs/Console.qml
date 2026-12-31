@@ -63,6 +63,18 @@ PanelWindow {
         const b = box(i);
         return Qt.point(b.x + b.w / 2, b.y + b.h / 2);
     }
+    // the short lines across the gaps: { a, b: the modules it joins, x, y, w, h }
+    readonly property var links: {
+        const out = [], g = lay.gap;
+        mods.forEach((m, i) => {
+            const b = box(i), r = at(m.c + m.w, m.r), d = m.r + 1 < lay.rows ? at(m.c, m.r + 1) : -1;
+            if (r >= 0) out.push({ a: i, b: r, x: b.x + b.w, y: b.y + b.h / 2 - 1, w: g, h: 2 });
+            if (d < 0) return;
+            const u = box(d), x = (Math.max(b.x, u.x) + Math.min(b.x + b.w, u.x + u.w)) / 2; // the middle of what they share
+            out.push({ a: i, b: d, x: x - 1, y: b.y + b.h, w: 2, h: g });
+        });
+        return out;
+    }
     // the box of an open module, and its tile in the dock under it
     readonly property var whole: narrow ? { x: 48, y: 100, w: 1824, h: 840 } : { x: 72, y: 110, w: 2436, h: 712 }
     function dockBox(i) { return { x: whole.x + i * (tileW + 12), y: whole.y + whole.h + 26, w: tileW, h: 136 }; }
@@ -446,6 +458,20 @@ PanelWindow {
                     }
                 }
 
+                // floating: lines join each module to the ones beside and below it; the selected one's are lit
+                Repeater {
+                    model: root.floats ? root.links : []
+                    Rectangle {
+                        required property var modelData
+                        x: modelData.x
+                        y: modelData.y
+                        width: modelData.w
+                        height: modelData.h
+                        color: modelData.a === root.sel || modelData.b === root.sel ? Theme.accent : Theme.fade(Theme.fg, 0.45)
+                        Behavior on color { ColorAnimation { duration: 160 } }
+                    }
+                }
+
                 // ---- a1 HOME: the bento as it packs on this screen ----
                 Slot {
                     i: 0
@@ -496,7 +522,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(1, Theme.state.deck.length) * 30 + 12
                             height: 42
-                            radius: Theme.corner(21)
+                            radius: Theme.soft(Theme.corner(21))
                             color: Theme.s1
                             border { width: 1; color: Theme.s2 }
                             Row {
@@ -505,7 +531,7 @@ PanelWindow {
                                 spacing: 8
                                 Repeater {
                                     model: Theme.state.deck.length
-                                    Rectangle { width: 22; height: 22; radius: 11; color: Theme.s3 }
+                                    Rectangle { width: 22; height: 22; radius: Theme.soft(11); color: Theme.s3 }
                                 }
                             }
                         }
@@ -536,7 +562,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: across ? lamps.width + 24 : 30
                             height: across ? 30 : lamps.height + 24
-                            radius: Theme.corner(15)
+                            radius: Theme.soft(Theme.corner(15))
                             color: Theme.s1
                             border { width: 1; color: Theme.s2 }
                             Grid {
@@ -602,7 +628,7 @@ PanelWindow {
                                     required property int index
                                     width: 28
                                     height: 28
-                                    radius: 14
+                                    radius: Theme.soft(14)
                                     color: modelData
                                     border { width: index === 5 || index === 6 ? 1 : 0; color: Theme.s3 } // s1 and bg vanish on bg
                                 }
@@ -818,7 +844,7 @@ PanelWindow {
                                     readonly property int lvl: root.idles.filter(x => x[1] && x[1] <= index * 2).length
                                     width: 7
                                     height: 7
-                                    radius: 3.5
+                                    radius: Theme.soft(3.5)
                                     color: [Theme.fg, Theme.grey, Theme.mute, Theme.s3][lvl]
                                 }
                             }
@@ -852,7 +878,7 @@ PanelWindow {
                             spacing: root.narrow ? 4 : 8 // narrow: 24 still fit a single cell
                             Repeater {
                                 model: Math.min(root.leds, 24)
-                                Rectangle { width: 12; height: 12; radius: 6; color: Rgb.lit ? Rgb.base : Theme.s3 }
+                                Rectangle { width: 12; height: 12; radius: Theme.soft(6); color: Rgb.lit ? Rgb.base : Theme.s3 }
                             }
                         }
                         Lb {
@@ -875,8 +901,8 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 92
                             height: 92
-                            Ring { anchors { fill: parent; margins: 6 } n: 12; dot: 8; f: 1 }
-                            Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: 12; color: Theme.fg }
+                            Ring { anchors { fill: parent; margins: 6 } n: 12; dot: 8; f: 1; sharp: Theme.boxy }
+                            Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: Theme.soft(12); color: Theme.fg }
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -1263,7 +1289,7 @@ PanelWindow {
                                             border { width: ring ? 1.5 : 1; color: ring ? Theme.fg : mh.hovered ? Theme.mute : Theme.s3 }
                                             Behavior on color { ColorAnimation { duration: Theme.t } }
                                             RectangularShadow { anchors.fill: lamp; visible: mk.on; radius: 3; blur: 12; color: Theme.fade(Theme.fg, 0.55) }
-                                            Rectangle { id: lamp; x: 22; y: 22; width: 60; height: 6; radius: 3; color: mk.on ? Theme.fg : Theme.s3 }
+                                            Rectangle { id: lamp; x: 22; y: 22; width: 60; height: 6; radius: Theme.soft(3); color: mk.on ? Theme.fg : Theme.s3 }
                                             Column {
                                                 x: 22
                                                 anchors.verticalCenter: parent.verticalCenter
@@ -1280,7 +1306,7 @@ PanelWindow {
                                                         required property int index
                                                         width: 10
                                                         height: 10
-                                                        radius: 5
+                                                        radius: Theme.soft(5)
                                                         color: index <= mk.index ? mk.on ? Theme.fg : Theme.grey : Theme.s3
                                                     }
                                                 }
@@ -1374,7 +1400,7 @@ PanelWindow {
                                 spacing: root.narrow ? 4 : 5
                                 Repeater {
                                     model: 40
-                                    Rectangle { required property int index; width: root.narrow ? 17 : 24; height: width; radius: width / 2; color: index < inPage.n ? Theme.fg : Theme.s2 }
+                                    Rectangle { required property int index; width: root.narrow ? 17 : 24; height: width; radius: Theme.soft(width / 2); color: index < inPage.n ? Theme.fg : Theme.s2 }
                                 }
                             }
                             Lb { topPadding: 20; px: 11; color: Theme.mute; text: "hold a key · the first comes at once, then the pause, then the rate" }
@@ -1442,12 +1468,12 @@ PanelWindow {
                                     y: 356
                                     width: 10
                                     height: 10
-                                    radius: 5
+                                    radius: Theme.soft(5)
                                     color: Sys.caffeine ? Theme.fg : [Theme.fg, Theme.grey, Theme.mute, Theme.s3][lvl]
                                 }
                             }
                             // never: an empty ring past the line
-                            Rectangle { x: 61 * root.unit + 14; y: 352; width: 18; height: 18; radius: 9; color: "transparent"; border { width: 1.5; color: Theme.mute } }
+                            Rectangle { x: 61 * root.unit + 14; y: 352; width: 18; height: 18; radius: Theme.soft(9); color: "transparent"; border { width: 1.5; color: Theme.mute } }
                             Repeater {
                                 model: [0, 15, 30, 45, 60]
                                 Lb { required property int modelData; x: modelData * root.unit + 5 - width / 2; y: 396; text: modelData; px: 13 }
@@ -1464,7 +1490,7 @@ PanelWindow {
                                     Row {
                                         required property var modelData
                                         spacing: 10
-                                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: parent.modelData[1] }
+                                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: Theme.soft(5); color: parent.modelData[1] }
                                         Lb { text: parent.modelData[0]; px: 11 }
                                     }
                                 }
@@ -1554,7 +1580,7 @@ PanelWindow {
                                         y: modelData.y
                                         width: 10
                                         height: 10
-                                        radius: 5
+                                        radius: Theme.soft(5)
                                         color: modelData.on ? Theme.fg : Theme.s2
                                     }
                                 }
@@ -1714,7 +1740,7 @@ PanelWindow {
                                     Rectangle {
                                         width: 420
                                         height: 72
-                                        radius: Theme.corner(8)
+                                        radius: Theme.soft(Theme.corner(8))
                                         color: Theme.s1
                                         border { width: nameIn.activeFocus ? 1.5 : 1; color: nameIn.activeFocus ? Theme.fg : Theme.s3 }
                                         Lb { x: 16; y: 12; text: "name · empty = $user"; px: 10 }
@@ -1850,8 +1876,13 @@ PanelWindow {
                 y: fy.value
                 width: fw.value
                 height: fh.value
-                Rectangle { anchors.fill: parent; color: "transparent"; border { width: 1.5; color: Theme.fg } }
-                Brackets { anchors.fill: parent; size: 18 + 12 * grow.value; w: 2 + grow.value; color: Theme.fg }
+                Rectangle {
+                    anchors { fill: parent; margins: root.floats ? -6 * (1 - grow.value) : 0 }
+                    color: "transparent"
+                    border { width: root.floats ? 2 : 1.5; color: root.floats && root.cur < 0 ? Theme.accent : root.floats ? Theme.fade(Theme.fg, 0.4) : Theme.fg }
+                    Behavior on border.color { ColorAnimation { duration: 160 } }
+                }
+                Brackets { anchors.fill: parent; visible: !root.floats || grow.value > 0; opacity: root.floats ? grow.value : 1; size: 18 + 12 * grow.value; w: 2 + grow.value; color: Theme.fg }
             }
 
             // ---- the keys ----
@@ -1948,7 +1979,7 @@ PanelWindow {
         border { width: open ? 1.5 : 1; color: open ? Theme.fg : th.hovered ? Theme.mute : Theme.s2 }
         Behavior on border.color { ColorAnimation { duration: Theme.t } }
         Lb { x: 14; y: 12; text: tile.d.tag; px: 10; color: Theme.mute }
-        Rectangle { anchors { right: parent.right; rightMargin: 14 } y: 15; width: 6; height: 6; radius: 3; color: tile.open ? Theme.accent : Theme.s3 }
+        Rectangle { anchors { right: parent.right; rightMargin: 14 } y: 15; width: 6; height: 6; radius: Theme.soft(3); color: tile.open ? Theme.accent : Theme.s3 }
         Lb { x: 14; y: 38; text: tile.d.name; px: 11; color: Theme.fg }
         D { x: 14; y: 66; width: parent.width - 28; elide: Text.ElideRight; text: root.dockVals[tile.index][0]; font.pixelSize: 30 }
         Lb { x: 14; anchors { bottom: parent.bottom; bottomMargin: 12 } width: parent.width - 28; elide: Text.ElideRight; text: root.dockVals[tile.index][1]; px: 9; color: Theme.mute }
@@ -2025,6 +2056,7 @@ PanelWindow {
         name: d.name
         on: root.sel === i
         floats: root.floats
+        awake: drift.moved
         onOpened: root.enter(i)
         // floating, the frame goes where the pointer goes
         readonly property bool led: hot && drift.moved && root.floats && root.cur < 0
@@ -2042,7 +2074,7 @@ PanelWindow {
         property bool lit
         width: 8
         height: 8
-        radius: 4
+        radius: Theme.soft(4)
         color: lit ? Theme.fg : "transparent"
         border { width: lit ? 0 : 1.5; color: Theme.mute }
     }
@@ -2061,7 +2093,22 @@ PanelWindow {
         readonly property real v: node?.audio?.volume ?? 0
         readonly property bool muted: node?.audio?.muted ?? true
         spacing: 14
+        // floating: a fader of blocks and its cap
         Item {
+            id: fader
+            readonly property int lit: Math.round(vol.v * 11)
+            visible: root.floats
+            width: 46
+            height: 11 * 10 - 3
+            Repeater {
+                model: 11
+                Rectangle { required property int index; x: 8; y: fader.height - 7 - index * 10; width: 30; height: 7; color: Theme.fade(Theme.fg, index < fader.lit ? vol.muted ? 0.2 : 0.4 : 0.1) }
+            }
+            Rectangle { y: fader.height - 7 - Math.max(0, fader.lit - 1) * 10; width: 46; height: 7; color: vol.muted ? Theme.mute : Theme.fg }
+        }
+        D { visible: root.floats; anchors.verticalCenter: parent.verticalCenter; text: Math.round(vol.v * 100); font.pixelSize: 44; color: vol.muted ? Theme.mute : Theme.fg }
+        Item {
+            visible: !root.floats
             width: 92
             height: 92
             Ring { anchors { fill: parent; margins: 4 } n: 36; dot: 4; f: vol.muted ? 0 : vol.v }
