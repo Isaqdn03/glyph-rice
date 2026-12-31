@@ -261,6 +261,7 @@ Singleton {
             property string gifDir: ""     // пусто — ~/Pictures/Gifs
             property var mirrorPrefs: ({}) // зеркало веб-камеры (mirror/Mirror)
             property string typeface: ""   // local: labels: "" Space Mono, "tech" Share Tech Mono
+            property bool prefsFloat: false // local: prefs hangs over the desktop and moves with the pointer (prefs/Drift.qml)
             property string termFont: ""   // local: kitty: "" Space Mono, "dots" DotMatrix Mono
             property int rounding: 20      // окна hypr
             property int corners: 100      // углы панелей шелла, % от своих; круги остаются кругами (Theme.corner)

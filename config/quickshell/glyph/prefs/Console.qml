@@ -34,7 +34,7 @@ PanelWindow {
     property real guessH: 1080
     readonly property real boardW: narrow ? 1920 : 2580
     readonly property real boardH: narrow ? 1200 : 1080
-    readonly property real fit: Math.min((stage.width || guessW) / boardW, (stage.height || guessH) / boardH)
+    readonly property real fit: Math.min((stage.width || guessW) / boardW, (stage.height || guessH) / boardH) * (floats ? 0.94 : 1) // floating: room for the near edge to lean in
     readonly property real zoom: Theme.s * fit // window px to a board px: an untargeted drag's shift is divided by it
 
     // the wall, left to right and down: c, r — top-left cell, w — cells wide; the tag says where it sits. Narrow: style,
@@ -109,6 +109,7 @@ PanelWindow {
     // ---- open and close: animates itself (glyph's layers are no_anim in hypr) ----
     property bool shown: false
     readonly property real t: shut.value
+    readonly property bool floats: Theme.state.prefsFloat // over the dimmed desktop, moving with the pointer (Drift)
     // springs, no bounce (components/Spring), exits quicker than entrances. Periods are Rune's: glide .32/.26
     readonly property real pace: 1.3 // the openings only, not exits or the frame's way round the wall: higher is slower
     readonly property bool still: !Rules.moving
@@ -326,7 +327,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: Theme.bg
-        opacity: root.t
+        opacity: root.t * (root.floats ? 0.8 : 1)
         MouseArea { anchors.fill: parent; onClicked: stage.forceActiveFocus() }
     }
 
@@ -355,8 +356,21 @@ PanelWindow {
             e.accepted = true;
         }
 
+        HoverHandler { id: over; enabled: root.floats }
+        Drift { id: drift; anchors.fill: parent; visible: root.floats; live: root.floats && root.shown; hovered: over.hovered; at: over.point.position }
+
         // the board, scaled to fill the stage, in its middle: on 32:9 there's room either side
         Item {
+            // floating, the board is one picture that leans up to 4° with the pointer, in perspective, and slides against it.
+            // A layer, so the lines are drawn straight and only then tilted; larger than life, for the edge that comes nearer
+            layer.enabled: root.floats && root.visible
+            layer.smooth: true
+            layer.textureSize: Qt.size(width * root.texScale * 1.25, height * root.texScale * 1.25)
+            transform: [
+                Rotation { origin { x: root.boardW / 2; y: root.boardH / 2 } axis { x: 1; y: 0; z: 0 } angle: root.floats ? -drift.py * 4 : 0 },
+                Rotation { origin { x: root.boardW / 2; y: root.boardH / 2 } axis { x: 0; y: 1; z: 0 } angle: root.floats ? drift.px * 4 : 0 },
+                Translate { x: root.floats ? drift.dx : 0; y: root.floats ? drift.dy : 0 }
+            ]
             x: (parent.width - width * scale) / 2
             y: (parent.height - height * scale) / 2
             width: root.boardW
@@ -365,15 +379,21 @@ PanelWindow {
             transformOrigin: Item.TopLeft
 
             // ---- header: the rice and the time ----
+            Plate { of: headL }
+            Plate { of: headR }
+            Plate { of: hints }
+            Plate { of: leave }
             Row {
-                x: root.whole.x
+                id: headL
+                x: root.whole.x + root.inset
                 y: 36
                 spacing: 18
                 D { id: brand; text: root.meta.name ?? "GLYPH"; font.pixelSize: 34 }
                 Lb { anchors.baseline: brand.baseline; text: "prefs"; px: 13 }
             }
             Row {
-                anchors { right: parent.right; rightMargin: root.boardW - root.whole.x - root.whole.w }
+                id: headR
+                anchors { right: parent.right; rightMargin: root.boardW - root.whole.x - root.whole.w + root.inset }
                 y: 36
                 spacing: 18
                 Lb { anchors.baseline: hc.baseline; text: Qt.locale("en_US").toString(clock.date, "ddd · d MMM"); px: 13 }
@@ -405,6 +425,7 @@ PanelWindow {
                     Lb {
                         required property string modelData
                         required property int index
+                        visible: !root.floats
                         x: root.lay.x + root.lay.w / 2 + index * (root.lay.w + root.lay.gap) - width / 2
                         y: 96
                         text: modelData
@@ -416,6 +437,7 @@ PanelWindow {
                     model: root.lay.rows
                     Lb {
                         required property int index
+                        visible: !root.floats
                         x: root.lay.x - 42
                         y: Math.floor(root.lay.y + root.lay.h / 2 + index * (root.lay.h + root.lay.gap) - height / 2)
                         text: index + 1
@@ -877,7 +899,7 @@ PanelWindow {
                 visible: root.cur >= 0 || grow.value > 0 // never `enabled: false` on the way back: keys and knobs grey out with it
                 opacity: root.cur >= 0 ? 1 : grow.value // solid on the way out, fading into the wall on the way back
 
-                Rectangle { anchors.fill: parent; color: Theme.bg }
+                Rectangle { anchors.fill: parent; color: root.floats ? Theme.s1 : Theme.bg }
 
                 Item {
                     id: frame
@@ -1739,6 +1761,10 @@ PanelWindow {
                                     title: "terminal"
                                     Bank { minW: 110; opts: ["space", "dots"]; cur: Theme.state.termFont === "dots" ? 1 : 0; onPicked: i => Theme.state.termFont = ["", "dots"][i] }
                                 }
+                                Block {
+                                    title: "prefs"
+                                    Bank { minW: 110; opts: ["solid", "float"]; cur: Theme.state.prefsFloat ? 1 : 0; onPicked: i => Theme.state.prefsFloat = i === 1 }
+                                }
                             }
                         }
                     }
@@ -1830,7 +1856,8 @@ PanelWindow {
 
             // ---- the keys ----
             Row {
-                x: root.whole.x
+                id: hints
+                x: root.whole.x + root.inset
                 anchors { bottom: parent.bottom; bottomMargin: 36 }
                 spacing: 40
                 Repeater {
@@ -1854,7 +1881,8 @@ PanelWindow {
                 }
             }
             Hint {
-                anchors { right: parent.right; rightMargin: root.boardW - root.whole.x - root.whole.w; bottom: parent.bottom; bottomMargin: 36 }
+                id: leave
+                anchors { right: parent.right; rightMargin: root.boardW - root.whole.x - root.whole.w + root.inset; bottom: parent.bottom; bottomMargin: 36 }
                 k: "esc"
                 text: root.cur < 0 ? "close" : "back to the wall"
                 TapHandler { onTapped: root.cur < 0 ? root.close() : root.back() }
@@ -1865,6 +1893,7 @@ PanelWindow {
         // dark. Shapes' gradient is round — drawn round in a space squashed into the ellipse
         Shape {
             id: vig
+            visible: !root.floats
             readonly property real rx: parent.width * 0.8
             readonly property real ry: parent.height * 0.9
             width: parent.width
@@ -1915,7 +1944,7 @@ PanelWindow {
         readonly property bool open: root.cur === index
         width: root.tileW
         height: 136
-        color: "transparent"
+        color: root.floats ? Theme.s1 : "transparent"
         border { width: open ? 1.5 : 1; color: open ? Theme.fg : th.hovered ? Theme.mute : Theme.s2 }
         Behavior on border.color { ColorAnimation { duration: Theme.t } }
         Lb { x: 14; y: 12; text: tile.d.tag; px: 10; color: Theme.mute }
@@ -1995,7 +2024,11 @@ PanelWindow {
         tag: d.tag
         name: d.name
         on: root.sel === i
+        floats: root.floats
         onOpened: root.enter(i)
+        // floating, the frame goes where the pointer goes
+        readonly property bool led: hot && drift.moved && root.floats && root.cur < 0
+        onLedChanged: if (led) { root.sel = i; root.cx = d.c; }
     }
     // a number and what it is
     component Stat: Column {
@@ -2035,6 +2068,18 @@ PanelWindow {
             D { anchors.centerIn: parent; text: Math.round(vol.v * 100); font.pixelSize: 30; color: vol.muted ? Theme.mute : Theme.fg }
         }
         Lb { anchors.verticalCenter: parent.verticalCenter; text: vol.muted ? vol.label + " · muted" : vol.label; px: 11 }
+    }
+    // floating: what stands outside the boxes gets one of its own, or the desktop's text runs through it
+    readonly property real inset: floats ? 16 : 0
+    component Plate: Rectangle {
+        property Item of
+        visible: root.floats
+        x: of.x - 16
+        y: of.y - 10
+        width: of.width + 32
+        height: of.height + 20
+        color: Theme.s1
+        border { width: 1; color: Theme.s2 }
     }
     component Hint: Row {
         property string k
