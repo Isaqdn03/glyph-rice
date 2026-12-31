@@ -45,13 +45,14 @@ for _, e in ipairs({
     hl.on(e, soon)
 end
 
+local super = { [125] = true, [126] = true, [133] = true, [134] = true } -- left and right, evdev and xkb codes
 local function follow()
     if not on or not next(held) then return end
     look()
     hl.timer(follow, { timeout = 30, type = "oneshot" })
 end
 hl.on("input.keyboard.key", function(code, _, state)
-    if not on or (code ~= 125 and code ~= 126) or state == 2 then return end -- left and right Super
+    if not on or not super[code] or state == 2 then return end
     local idle = not next(held)
     held[code] = state == 1 or nil
     if state == 1 and idle then follow() else soon() end
@@ -75,6 +76,7 @@ local function tick()
     local r, a = rect(w), grab.from
     if r[3] ~= a[3] or r[4] ~= a[4] then grab.mode = "resize" -- a tiled window changes size once when a move lifts it
     elseif not grab.mode and (r[1] ~= a[1] or r[2] ~= a[2]) then grab.mode = "move" end
+    if on then look() end -- the brackets come along
     if grab.mode then
         local msg = string.format("glyph-grab %s %.0f %.0f %.0f %.0f %.0f %.0f", grab.lifted and "move" or grab.mode, r[1], r[2], r[3], r[4], p.x, p.y)
         if msg ~= grab.last then
