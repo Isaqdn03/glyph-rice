@@ -64,6 +64,7 @@ PanelWindow {
         return Qt.point(b.x + b.w / 2, b.y + b.h / 2);
     }
     // the short lines across the gaps: { a, b: the modules it joins, x, y, w, h }
+    property var lead: null // the module that last took the frame under the pointer
     readonly property var links: {
         const out = [], g = lay.gap;
         mods.forEach((m, i) => {
@@ -1872,11 +1873,22 @@ PanelWindow {
 
             // ---- the frame: on the selected module, around the open one ----
             Item {
+                id: hold
                 x: fx.value
                 y: fy.value
                 width: fw.value
                 height: fh.value
+                // floating, it's fixed to the module under the pointer: up and leaning with it
+                readonly property var on: root.floats && root.lead?.i === root.sel ? root.lead : null
+                readonly property real rest: 1 - grow.value
+                scale: 1 + 0.025 * (on?.up ?? 0) * rest
+                transform: [
+                    Rotation { origin { x: hold.width / 2; y: hold.height / 2 } axis { x: 1; y: 0; z: 0 } angle: (hold.on?.leanX ?? 0) * hold.rest },
+                    Rotation { origin { x: hold.width / 2; y: hold.height / 2 } axis { x: 0; y: 1; z: 0 } angle: (hold.on?.leanY ?? 0) * hold.rest },
+                    Translate { x: -7 * (hold.on?.up ?? 0) * hold.rest; y: -9 * (hold.on?.up ?? 0) * hold.rest }
+                ]
                 Rectangle {
+                    antialiasing: true
                     anchors { fill: parent; margins: root.floats ? -6 * (1 - grow.value) : 0 }
                     color: "transparent"
                     border { width: root.floats ? 2 : 1.5; color: root.floats && root.cur < 0 ? Theme.accent : root.floats ? Theme.fade(Theme.fg, 0.4) : Theme.fg }
@@ -2060,7 +2072,9 @@ PanelWindow {
         onOpened: root.enter(i)
         // floating, the frame goes where the pointer goes
         readonly property bool led: hot && drift.moved && root.floats && root.cur < 0
-        onLedChanged: if (led) { root.sel = i; root.cx = d.c; }
+        onLedChanged: if (led) { root.sel = i; root.cx = d.c; root.lead = this; }
+        tex: root.texScale * 1.4
+        z: up > 0.01 ? 1 : 0
     }
     // a number and what it is
     component Stat: Column {

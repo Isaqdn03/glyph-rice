@@ -19,6 +19,11 @@ Item {
     default property alias body: body.data
     signal opened
     readonly property bool hot: hov.hovered
+    property real tex: 1 // device px to one of ours, for the lifted card's layer
+    // how far it's off its place, and its lean (degrees) away from the pointer: the console's frame takes the same
+    readonly property alias up: card.up
+    readonly property alias leanX: card.leanX
+    readonly property alias leanY: card.leanY
 
     width: 458
     height: 267
@@ -37,8 +42,21 @@ Item {
         height: parent.height
         property real up: root.floats && root.awake && root.hot ? 1 : 0
         Behavior on up { enabled: Rules.moving; NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+        readonly property bool led: root.floats && root.awake && root.hot && Rules.moving
+        property real leanX: led ? -7 * Math.max(-1, Math.min(1, hov.point.position.y / height * 2 - 1)) : 0
+        property real leanY: led ? 7 * Math.max(-1, Math.min(1, hov.point.position.x / width * 2 - 1)) : 0
+        Behavior on leanX { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on leanY { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        // drawn straight, then leaned as a picture: no stairs on its lines
+        layer.enabled: up > 0.01
+        layer.smooth: true
+        layer.textureSize: Qt.size(width * root.tex, height * root.tex)
         scale: 1 + 0.025 * up
-        transform: Translate { x: -7 * card.up; y: -9 * card.up }
+        transform: [
+            Rotation { origin { x: card.width / 2; y: card.height / 2 } axis { x: 1; y: 0; z: 0 } angle: card.leanX },
+            Rotation { origin { x: card.width / 2; y: card.height / 2 } axis { x: 0; y: 1; z: 0 } angle: card.leanY },
+            Translate { x: -7 * card.up; y: -9 * card.up }
+        ]
 
         Rectangle {
             anchors.fill: parent
