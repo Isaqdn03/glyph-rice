@@ -58,6 +58,7 @@ ShellRoot {
     }
     LazyPanel { id: walls; url: "wall/Walls.qml" }
     Focus {} // local: brackets on the active window
+    Guides {} // local: lines and size while one is dragged
     Agents { id: agents } // local: Super+U agent usage card
     Top { id: top } // local: Super+B process manager (top/Top.qml)
 

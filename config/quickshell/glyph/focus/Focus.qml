@@ -23,7 +23,7 @@ Scope {
     }
 
     // hypr's answer to the first call can come before this listens: ask once more
-    Timer { running: Rules.store.brackets; interval: 800; onTriggered: Rules.hypr(Rules.focusLua()) }
+    Timer { running: Rules.store.brackets || Rules.store.guides; interval: 800; onTriggered: Rules.hypr(Rules.focusLua()) }
 
     Variants {
         model: Rules.store.brackets ? Quickshell.screens : []

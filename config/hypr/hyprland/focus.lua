@@ -1,6 +1,6 @@
--- local: tells the shell where the active window is, for its corner brackets (quickshell/glyph/focus/Focus.qml). Idle until the
--- shell calls glyph_focus(true) (prefs → WINDOWS → brackets). Goes out as a custom event: "glyph-focus <monitor> x y w h" or
--- "glyph-focus none". Events cover focus and layout; drags and resizes all hold Super here, so it follows while Super is down.
+-- local: tells the shell where the active window is, for its corner brackets (quickshell/glyph/focus/Focus.qml), and what a mouse
+-- drag is doing to it, for the guides (Guides.qml, second half). Idle until the shell calls glyph_focus(brackets, guides) (prefs → WINDOWS).
+-- Goes out as a custom event: "glyph-focus <monitor> x y w h" or "glyph-focus none". Events cover focus and layout; drags and resizes all hold Super here, so it follows while Super is down.
 -- After NoesiphOS's focus.lua (github.com/noesiph/noesiphos, MIT, Copyright (c) 2026 noesiph)
 
 local on, last, waiting, held = false, "", false, {}
@@ -11,7 +11,7 @@ local function where()
     local ws, here = w.workspace, hl.get_active_special_workspace() or hl.get_active_workspace()
     if not w.pinned and (not ws or not here or ws.name ~= here.name) then return "none" end
     local at, size = w.at, w.size
-    return string.format("%s %d %d %d %d", w.monitor.name, at.x or at[1], at.y or at[2], size.x or size[1], size.y or size[2])
+    return string.format("%s %.0f %.0f %.0f %.0f", w.monitor.name, at.x or at[1], at.y or at[2], size.x or size[1], size.y or size[2])
 end
 
 local function look()
@@ -31,9 +31,11 @@ local function soon()
     hl.timer(look, { timeout = 20, type = "oneshot" })
 end
 
-function glyph_focus(state)
+local grabs -- below
+function glyph_focus(state, guides)
     on, last = state, ""
     soon()
+    grabs(guides)
 end
 
 for _, e in ipairs({
@@ -54,3 +56,58 @@ hl.on("input.keyboard.key", function(code, _, state)
     held[code] = state == 1 or nil
     if state == 1 and idle then follow() else soon() end
 end)
+
+-- Guides: "glyph-grab move|resize x y w h pointerX pointerY" every frame of a mouse drag, then "glyph-grab end". The buttons are
+-- bound here on top of the real drag and resize binds, whichever button does which: the size changing makes it a resize. Bound
+-- when the shell first asks, so after user.lua, which unbinds these keys
+local guided, bound, grab = false, false, nil
+
+local function rect(w)
+    local at, size = w.at, w.size
+    return { at.x or at[1], at.y or at[2], size.x or size[1], size.y or size[2] }
+end
+
+local function tick()
+    if not grab then return end
+    local w, p = hl.get_active_window(), hl.get_cursor_pos()
+    if not w or not p or w.address ~= grab.id then return grab.stop() end
+    if w.floating ~= grab.floating then grab.lifted = true end
+    local r, a = rect(w), grab.from
+    if r[3] ~= a[3] or r[4] ~= a[4] then grab.mode = "resize" -- a tiled window changes size once when a move lifts it
+    elseif not grab.mode and (r[1] ~= a[1] or r[2] ~= a[2]) then grab.mode = "move" end
+    if grab.mode then
+        local msg = string.format("glyph-grab %s %.0f %.0f %.0f %.0f %.0f %.0f", grab.lifted and "move" or grab.mode, r[1], r[2], r[3], r[4], p.x, p.y)
+        if msg ~= grab.last then
+            grab.last = msg
+            hl.dispatch(hl.dsp.event(msg))
+        end
+    end
+    hl.timer(function() pcall(tick) end, { timeout = 16, type = "oneshot" })
+end
+
+local function press()
+    local w = hl.get_active_window()
+    if not guided or grab or not w or (w.fullscreen or 0) > 0 then return end
+    grab = { id = w.address, from = rect(w), floating = w.floating }
+    grab.stop = function()
+        if grab and grab.last then hl.dispatch(hl.dsp.event("glyph-grab end")) end
+        grab = nil
+    end
+    tick()
+end
+local function release()
+    if grab then grab.stop() end
+end
+
+grabs = function(state)
+    guided = state or false
+    if not guided then release() end
+    if not guided or bound then return end
+    bound = true
+    for _, keys in ipairs({ "SUPER + mouse:272", "SUPER + mouse:273", "SUPER + SHIFT + mouse:272" }) do
+        hl.bind(keys, press, { transparent = true, non_consuming = true })
+    end
+    for _, key in ipairs({ "mouse:272", "mouse:273" }) do
+        hl.bind(key, release, { release = true, ignore_mods = true, non_consuming = true, transparent = true })
+    end
+end
