@@ -128,7 +128,7 @@ NixOS: check the polkit agent path in `hypr/hyprland/execs.lua` (`/usr/lib` and 
 <br>
 
 Dark and light. Red marks the one live thing on screen.
-Fonts: Doto, Space Grotesk, Space Mono, JetBrains Mono Nerd Font. Or IBM Plex Sans + Share Tech Mono, and DotMatrix Mono in kitty (prefs → LOOK).
+Fonts: Doto, Space Grotesk, Space Mono, JetBrains Mono Nerd Font. Or Share Tech Mono for the labels and DotMatrix Mono in kitty (prefs → LOOK).
 
 <div align="center"><img src="assets/divider-glyph.svg" width="720" alt=""></div>
 

@@ -1730,8 +1730,8 @@ PanelWindow {
                             Row {
                                 spacing: 40
                                 Block {
-                                    title: "type"
-                                    Bank { minW: 110; opts: ["space", "plex"]; cur: Theme.state.typeface === "plex" ? 1 : 0; onPicked: i => Theme.state.typeface = ["", "plex"][i] }
+                                    title: "labels"
+                                    Bank { minW: 110; opts: ["space", "tech"]; cur: Theme.state.typeface === "tech" ? 1 : 0; onPicked: i => Theme.state.typeface = ["", "tech"][i] }
                                 }
                                 Block {
                                     title: "terminal"

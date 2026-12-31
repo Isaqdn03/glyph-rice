@@ -39,9 +39,9 @@ Singleton {
     readonly property color scrim: fade(bg, light ? 0.8 : 0.74)
 
     readonly property string dot: "Doto"                   // цифры и короткие слова, не мельче 26px
-    // local: prefs → LOOK → type, terminal. The other set is NoesiphOS's (config/fonts, all OFL)
-    readonly property string ui: st.typeface === "plex" ? "IBM Plex Sans" : "Space Grotesk"
-    readonly property string mono: st.typeface === "plex" ? "Share Tech Mono" : "Space Mono" // метки капсом
+    // local: prefs → LOOK → labels, terminal. The other ones are NoesiphOS's (config/fonts, all OFL)
+    readonly property string ui: "Space Grotesk"
+    readonly property string mono: st.typeface === "tech" ? "Share Tech Mono" : "Space Mono" // метки капсом
     readonly property string term: st.termFont === "dots" ? "DotMatrix Mono" : "Space Mono"
     readonly property string nf: "JetBrainsMono Nerd Font" // иконки
 
@@ -260,7 +260,7 @@ Singleton {
             property string gif: ""        // гифка плитки-кота (services/Gifs), путь; пусто — первая в папке
             property string gifDir: ""     // пусто — ~/Pictures/Gifs
             property var mirrorPrefs: ({}) // зеркало веб-камеры (mirror/Mirror)
-            property string typeface: ""   // local: "" Space Grotesk + Space Mono, "plex" IBM Plex Sans + Share Tech Mono
+            property string typeface: ""   // local: labels: "" Space Mono, "tech" Share Tech Mono
             property string termFont: ""   // local: kitty: "" Space Mono, "dots" DotMatrix Mono
             property int rounding: 20      // окна hypr
             property int corners: 100      // углы панелей шелла, % от своих; круги остаются кругами (Theme.corner)
