@@ -60,6 +60,7 @@ Singleton {
             property bool blur: true
             property bool shadow: true
             property bool motion: true
+            property bool spring: false  // local: springy windows and workspaces (hyprland/spring.lua)
             property bool ultra: false   // режим ultra (setMode 0): 60 Гц и без украшений поверх настроек
             property bool game: false    // игровой, как в caelestia: без анимаций, blur, теней, зазоров и скруглений, tearing (Theme.apply)
             // local: what game mode leaves on (prefs → WINDOWS → in a game); tearing is always on in it
@@ -271,7 +272,11 @@ Singleton {
     }
     function windows() { hypr(windowsLua()); }
     // ponytail: только вкл/выкл; slam/snap — переопределять кривые из animations.lua
-    function motionLua() { return `hl.config({ animations = { enabled = ${moving} } })`; }
+    // local: hypr's own curves first, so turning spring off puts them back
+    function motionLua() {
+        const file = n => `dofile(os.getenv("HOME") .. "/.config/hypr/hyprland/${n}.lua")`;
+        return `${file("animations")}\n${store.spring ? file("spring") + "\n" : ""}hl.config({ animations = { enabled = ${moving} } })`;
+    }
     function motion() { hypr(motionLua()); }
     readonly property var switches: [["alt+shift", "grp:alt_shift_toggle"], ["caps", "grp:caps_toggle"], ["ctrl+shift", "grp:ctrl_shift_toggle"], ["none", "compose:caps"]] // local: "none" — one layout, keep Alt+Shift free for apps
     function inputLua() {

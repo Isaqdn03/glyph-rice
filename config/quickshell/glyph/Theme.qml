@@ -39,8 +39,10 @@ Singleton {
     readonly property color scrim: fade(bg, light ? 0.8 : 0.74)
 
     readonly property string dot: "Doto"                   // цифры и короткие слова, не мельче 26px
-    readonly property string ui: "Space Grotesk"
-    readonly property string mono: "Space Mono"            // метки капсом
+    // local: prefs → LOOK → type, terminal. The other set is NoesiphOS's (config/fonts, all OFL)
+    readonly property string ui: st.typeface === "plex" ? "IBM Plex Sans" : "Space Grotesk"
+    readonly property string mono: st.typeface === "plex" ? "Share Tech Mono" : "Space Mono" // метки капсом
+    readonly property string term: st.termFont === "dots" ? "DotMatrix Mono" : "Space Mono"
     readonly property string nf: "JetBrainsMono Nerd Font" // иконки
 
     // холст макета 1920×1080 → экран. ponytail: по первому экрану, на втором раскладка та же (масштаб — hypr), дом лишь тянет
@@ -258,6 +260,8 @@ Singleton {
             property string gif: ""        // гифка плитки-кота (services/Gifs), путь; пусто — первая в папке
             property string gifDir: ""     // пусто — ~/Pictures/Gifs
             property var mirrorPrefs: ({}) // зеркало веб-камеры (mirror/Mirror)
+            property string typeface: ""   // local: "" Space Grotesk + Space Mono, "plex" IBM Plex Sans + Share Tech Mono
+            property string termFont: ""   // local: kitty: "" Space Mono, "dots" DotMatrix Mono
             property int rounding: 20      // окна hypr
             property int corners: 100      // углы панелей шелла, % от своих; круги остаются кругами (Theme.corner)
             property var glass: ({})       // прозрачность Lucent по элементам: { bar, deck, widgets, term, quick, panels, island }
@@ -333,7 +337,7 @@ Singleton {
         const termGlass = isGlass("term");
         const termAlpha = termGlass ? Math.max(0.22, Math.min(0.92, glassFillAlpha(st.glassAlpha, Rules.blurOn) + (light ? 0.14 : 0.08))).toFixed(2) : "1";
         const conf = "# glyph: written by Theme.apply(), do not edit by hand\n" + [
-            ["font_family", "Space Mono"], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
+            ["font_family", term], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
             ["dynamic_background_opacity", "yes"], ["background_opacity", termAlpha],
             ["foreground", fg], ["background", s1], ["cursor", fg], ["cursor_text_color", s1],
             ["selection_foreground", fg], ["selection_background", s3], ["url_color", grey],

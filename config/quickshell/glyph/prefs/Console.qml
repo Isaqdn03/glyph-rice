@@ -989,6 +989,7 @@ PanelWindow {
                                     Key { text: "blur"; on: Rules.store.blur; onHit: { Rules.store.blur = !on; Theme.apply(); } }
                                     Key { text: "shadow"; on: Rules.store.shadow; onHit: { Rules.store.shadow = !on; Theme.apply(); } }
                                     Key { text: "motion"; on: Rules.store.motion; onHit: { Rules.store.motion = !on; Rules.motion(); } }
+                                    Key { text: "spring"; on: Rules.store.spring; onHit: { Rules.store.spring = !on; Rules.motion(); } }
                                 }
                             }
                             // local: what game mode leaves alone (Rules.store.game*); dnd — only auto game mode sets it
@@ -1721,6 +1722,18 @@ PanelWindow {
                                             root.wallRequested();
                                         }
                                     }
+                                }
+                            }
+                            // local: the shell's letters and kitty's (Theme.ui, mono, term)
+                            Row {
+                                spacing: 40
+                                Block {
+                                    title: "type"
+                                    Bank { minW: 110; opts: ["space", "plex"]; cur: Theme.state.typeface === "plex" ? 1 : 0; onPicked: i => Theme.state.typeface = ["", "plex"][i] }
+                                }
+                                Block {
+                                    title: "terminal"
+                                    Bank { minW: 110; opts: ["space", "dots"]; cur: Theme.state.termFont === "dots" ? 1 : 0; onPicked: i => Theme.state.termFont = ["", "dots"][i] }
                                 }
                             }
                         }

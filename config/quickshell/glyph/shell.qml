@@ -138,6 +138,8 @@ ShellRoot {
     Connections {
         target: Theme.state
         function onRoundingChanged() { Theme.applyHypr(); }
+        function onTypefaceChanged() { Theme.applyHypr(); } // local: the group bar's font
+        function onTermFontChanged() { Theme.applyKitty(); } // local
         function onGlassChanged() {
             const on = Theme.isGlass("term");
             if (on === shell.termGlass) return;
