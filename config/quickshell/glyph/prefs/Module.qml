@@ -42,11 +42,15 @@ Item {
         height: parent.height
         property real up: root.floats && root.awake && root.hot ? 1 : 0
         Behavior on up { enabled: Rules.moving; NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
-        readonly property bool led: root.floats && root.awake && root.hot && Rules.moving
-        property real leanX: led ? -7 * Math.max(-1, Math.min(1, hov.point.position.y / height * 2 - 1)) : 0
-        property real leanY: led ? 7 * Math.max(-1, Math.min(1, hov.point.position.x / width * 2 - 1)) : 0
-        Behavior on leanX { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        Behavior on leanY { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        // where on it the pointer last was, -1…1. The lean is that times the lift, so a module that's down is flat whatever happens
+        // on the way out: with a target of its own it stayed leaning after a quick pass
+        property real aimX: 0
+        property real aimY: 0
+        Behavior on aimX { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on aimY { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        readonly property real held: Rules.moving ? Math.max(0, up) : 0
+        readonly property real leanX: -7 * aimY * held
+        readonly property real leanY: 7 * aimX * held
         // drawn straight, then leaned as a picture: no stairs on its lines
         layer.enabled: up > 0.01
         layer.smooth: true
@@ -120,6 +124,14 @@ Item {
         }
     }
 
-    HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
+    HoverHandler {
+        id: hov
+        cursorShape: Qt.PointingHandCursor
+        onPointChanged: {
+            if (!hovered) return;
+            card.aimX = Math.max(-1, Math.min(1, point.position.x / root.width * 2 - 1));
+            card.aimY = Math.max(-1, Math.min(1, point.position.y / root.height * 2 - 1));
+        }
+    }
     TapHandler { onTapped: root.opened() }
 }
