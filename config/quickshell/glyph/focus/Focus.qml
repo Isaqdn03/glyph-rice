@@ -6,27 +6,41 @@ import qs
 import qs.settings
 
 // local: two corner brackets on the active window, top right and bottom left, that glide to the next one (prefs → WINDOWS → brackets).
-// Where the window is comes from hypr (hyprland/focus.lua). After NoesiphOS's FocusCorners.qml (github.com/noesiph/noesiphos,
+// And the ring: while Super is down a square takes the pointer's place, and grabbing a window stretches it round it (→ ring).
+// Where everything is comes from hypr (hyprland/focus.lua). After NoesiphOS's FocusCorners.qml and CursorRing.qml (github.com/noesiph/noesiphos,
 // MIT, Copyright (c) 2026 noesiph)
 Scope {
     id: root
 
     property var at: null // { mon, x, y, w, h }, global
+    property bool ring: false
+    property real px: 0 // the pointer
+    property real py: 0
+    property bool grabbed: false
+    property rect box // the window being dragged
     Connections {
         target: Hyprland
-        enabled: Rules.store.brackets
+        enabled: Rules.store.brackets || Rules.store.ring
         function onRawEvent(e) {
-            if (e.name !== "custom" || !e.data.startsWith("glyph-focus ")) return;
+            if (e.name !== "custom" || !e.data.startsWith("glyph-")) return;
             const p = e.data.split(" ");
-            root.at = p.length === 6 ? { mon: p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5] } : null;
+            if (p[0] === "glyph-focus") root.at = p.length === 6 ? { mon: p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5] } : null;
+            else if (p[0] === "glyph-ring") {
+                if (p.length === 3) { root.px = +p[1]; root.py = +p[2]; }
+                root.ring = p.length === 3 && Rules.store.ring;
+            }
+            else if (p[0] === "glyph-grab") {
+                if (p.length === 8) root.box = Qt.rect(+p[2], +p[3], +p[4], +p[5]);
+                root.grabbed = p.length === 8;
+            }
         }
     }
 
     // hypr's answer to the first call can come before this listens: ask once more
-    Timer { running: Rules.store.brackets || Rules.store.guides; interval: 800; onTriggered: Rules.hypr(Rules.focusLua()) }
+    Timer { running: Rules.store.brackets || Rules.store.guides || Rules.store.ring; interval: 800; onTriggered: Rules.hypr(Rules.focusLua()) }
 
     Variants {
-        model: Rules.store.brackets ? Quickshell.screens : []
+        model: Rules.store.brackets || Rules.store.ring ? Quickshell.screens : []
         PanelWindow {
             id: win
             required property var modelData
@@ -41,7 +55,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             WlrLayershell.namespace: "glyph-focus"
 
-            readonly property var box: root.at?.mon === modelData.name ? root.at : null
+            readonly property var box: Rules.store.brackets && root.at?.mon === modelData.name ? root.at : null
             readonly property int off: Rules.store.border + 2 // clear of hypr's border
             readonly property int arm: 48
             property bool glide: false
@@ -77,6 +91,33 @@ Scope {
                 Bar { x: Math.round(win.lx); y: Math.round(win.ly) - height; width: 2; height: win.arm }
             }
             component Bar: Rectangle { color: Theme.fg; antialiasing: false }
+
+            Rectangle {
+                id: sq
+                readonly property bool here: root.px >= win.modelData.x && root.px < win.modelData.x + win.modelData.width
+                    && root.py >= win.modelData.y && root.py < win.modelData.y + win.modelData.height
+                readonly property bool up: root.ring && here
+                property real t: up ? 1 : 0
+                Behavior on t {
+                    enabled: Rules.moving
+                    NumberAnimation { duration: sq.up ? 140 : 120; easing.type: sq.up ? Easing.OutBack : Easing.InCubic; easing.overshoot: 1.8 }
+                }
+                // 0 round the pointer, 1 round the window
+                property real g: root.grabbed ? 1 : 0
+                Behavior on g { enabled: Rules.moving; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                readonly property real half: Math.max(4, 34 * (0.55 + 0.45 * t))
+                function mix(a, b) { return Math.round(a + (b - a) * g); }
+
+                visible: t > 0.01
+                opacity: Math.min(1, t * 1.8)
+                x: mix(root.px - half, root.box.x) - win.modelData.x
+                y: mix(root.py - half, root.box.y) - win.modelData.y
+                width: mix(half * 2, root.box.width)
+                height: mix(half * 2, root.box.height)
+                color: "transparent"
+                antialiasing: false
+                border { width: 2; color: Theme.fade(Theme.fg, 1 - 0.7 * g) }
+            }
         }
     }
 }

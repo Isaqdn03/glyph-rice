@@ -1,9 +1,10 @@
 -- local: tells the shell where the active window is, for its corner brackets (quickshell/glyph/focus/Focus.qml), and what a mouse
--- drag is doing to it, for the guides (Guides.qml, second half). Idle until the shell calls glyph_focus(brackets, guides) (prefs → WINDOWS).
+-- drag is doing to it, for the guides (Guides.qml, second half). Idle until the shell calls glyph_focus(brackets, guides, ring) (prefs → WINDOWS).
 -- Goes out as a custom event: "glyph-focus <monitor> x y w h" or "glyph-focus none". Events cover focus and layout; drags and resizes all hold Super here, so it follows while Super is down.
 -- After NoesiphOS's focus.lua (github.com/noesiph/noesiphos, MIT, Copyright (c) 2026 noesiph)
 
 local on, last, waiting, held = false, "", false, {}
+local grab -- a mouse drag under way
 
 local function where()
     local w = hl.get_active_window()
@@ -31,11 +32,43 @@ local function soon()
     hl.timer(look, { timeout = 20, type = "oneshot" })
 end
 
+-- Ring: while Super is down the pointer gives way to the shell's square: "glyph-ring x y" as it moves, "glyph-ring off". Not over a
+-- fullscreen window. Should a release ever get lost, a pointer that rests for 4 s comes back by itself
+local ringed, ring = false, nil
+local function pointer(shown) hl.config({ cursor = { invisible = not shown } }) end
+local function unring()
+    if not ring then return end
+    ring = nil
+    pointer(true)
+    hl.dispatch(hl.dsp.event("glyph-ring off"))
+end
+local function circle(mine)
+    if ring ~= mine then return end
+    local p = hl.get_cursor_pos()
+    local msg = p and string.format("glyph-ring %.0f %.0f", p.x, p.y) or mine.msg
+    if msg ~= mine.msg then
+        mine.msg, mine.rest = msg, 0
+        hl.dispatch(hl.dsp.event(msg))
+    else
+        mine.rest = mine.rest + 1
+        if mine.rest > 800 then return unring() end
+    end
+    hl.timer(function() circle(mine) end, { timeout = 5, type = "oneshot" })
+end
+local function enring()
+    local w = hl.get_active_window()
+    if not ringed or ring or w and (w.fullscreen or 0) > 0 then return end
+    ring = { rest = 0 }
+    pointer(false)
+    circle(ring)
+end
+
 local grabs -- below
-function glyph_focus(state, guides)
-    on, last = state, ""
+function glyph_focus(state, guides, square)
+    on, last, ringed = state, "", square or false
     soon()
     grabs(guides)
+    if not ringed then unring() end
 end
 
 for _, e in ipairs({
@@ -52,16 +85,17 @@ local function follow()
     hl.timer(follow, { timeout = 30, type = "oneshot" })
 end
 hl.on("input.keyboard.key", function(code, _, state)
-    if not on or not super[code] or state == 2 then return end
+    if not super[code] or state == 2 then return end
     local idle = not next(held)
     held[code] = state == 1 or nil
     if state == 1 and idle then follow() else soon() end
+    if state == 1 then enring() elseif not next(held) and not grab then unring() end
 end)
 
 -- Guides: "glyph-grab move|resize x y w h pointerX pointerY" every frame of a mouse drag, then "glyph-grab end". The buttons are
 -- bound here on top of the real drag and resize binds, whichever button does which: the size changing makes it a resize. Bound
 -- when the shell first asks, so after user.lua, which unbinds these keys
-local guided, bound, grab = false, false, nil
+local guided, bound = false, false
 
 local function rect(w)
     local at, size = w.at, w.size
@@ -94,6 +128,7 @@ local function press()
     grab.stop = function()
         if grab and grab.last then hl.dispatch(hl.dsp.event("glyph-grab end")) end
         grab = nil
+        if not next(held) then unring() end
     end
     tick()
 end

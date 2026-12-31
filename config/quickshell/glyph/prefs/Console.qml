@@ -986,13 +986,14 @@ PanelWindow {
                                 title: "effects"
                                 Row {
                                     spacing: 12
-                                    Key { minW: 130; text: "blur"; on: Rules.store.blur; onHit: { Rules.store.blur = !on; Theme.apply(); } }
-                                    Key { minW: 130; text: "shadow"; on: Rules.store.shadow; onHit: { Rules.store.shadow = !on; Theme.apply(); } }
-                                    Key { minW: 130; text: "motion"; on: Rules.store.motion; onHit: { Rules.store.motion = !on; Rules.motion(); } }
-                                    Key { minW: 130; text: "spring"; on: Rules.store.spring; onHit: { Rules.store.spring = !on; Rules.motion(); } }
-                                    Key { minW: 130; text: "brackets"; on: Rules.store.brackets; onHit: { Rules.store.brackets = !on; Rules.hypr(Rules.focusLua()); } }
-                                    Key { minW: 130; text: "dim others"; on: Rules.store.dim; onHit: { Rules.store.dim = !on; Theme.applyHypr(); } }
-                                    Key { minW: 130; text: "guides"; on: Rules.store.guides; onHit: { Rules.store.guides = !on; Rules.hypr(Rules.focusLua()); } }
+                                    Key { minW: 122; text: "blur"; on: Rules.store.blur; onHit: { Rules.store.blur = !on; Theme.apply(); } }
+                                    Key { minW: 122; text: "shadow"; on: Rules.store.shadow; onHit: { Rules.store.shadow = !on; Theme.apply(); } }
+                                    Key { minW: 122; text: "motion"; on: Rules.store.motion; onHit: { Rules.store.motion = !on; Rules.motion(); } }
+                                    Key { minW: 122; text: "spring"; on: Rules.store.spring; onHit: { Rules.store.spring = !on; Rules.motion(); } }
+                                    Key { minW: 122; text: "brackets"; on: Rules.store.brackets; onHit: { Rules.store.brackets = !on; Rules.hypr(Rules.focusLua()); } }
+                                    Key { minW: 122; text: "dim others"; on: Rules.store.dim; onHit: { Rules.store.dim = !on; Theme.applyHypr(); } }
+                                    Key { minW: 122; text: "guides"; on: Rules.store.guides; onHit: { Rules.store.guides = !on; Rules.hypr(Rules.focusLua()); } }
+                                    Key { minW: 122; text: "ring"; on: Rules.store.ring; onHit: { Rules.store.ring = !on; Rules.hypr(Rules.focusLua()); } }
                                 }
                             }
                             // local: what game mode leaves alone (Rules.store.game*); dnd — only auto game mode sets it
