@@ -149,4 +149,8 @@ hl.layer_rule({ match = { namespace = "demonshot-.*" }, no_anim = true })
 -- glyph: полосы-OSD, остров, быстрые настройки и свои модули рисуют появление сами — компоновщик не мешает (и не тормозит OSD);
 -- меню питания своей анимации нет — мягкий fade
 hl.layer_rule({ match = { namespace = "glyph-power" }, animation = "fade" })
-hl.layer_rule({ match = { namespace = "glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|deck-hot|prefs|hot|cal|wall|back|note|mirror)" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|deck-hot|prefs|hot|cal|wall|back|note|mirror|focus)" }, no_anim = true })
+
+-- local: prefs → WINDOWS → dim others leaves games and fullscreen windows alone
+hl.window_rule({ match = { fullscreen = true }, no_dim = true })
+hl.window_rule({ match = { class = "^(steam_app_\\d+|gamescope)$" }, no_dim = true })

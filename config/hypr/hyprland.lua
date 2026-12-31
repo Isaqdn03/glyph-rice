@@ -15,6 +15,7 @@ require("hyprland.group")
 require("hyprland.execs")
 require("hyprland.rules")
 require("hyprland.gestures")
+require("hyprland.focus") -- local
 require("hyprland.keybinds")
 
 -- свои бинды и правки поверх риса: hypr/user.lua (в .gitignore, обновления репо его не трогают)

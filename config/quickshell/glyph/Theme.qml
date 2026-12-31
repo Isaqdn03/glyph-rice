@@ -325,7 +325,7 @@ Singleton {
         const termGlass = isGlass("term");
         return `hl.config({ general = { gaps_in = ${flat ? 0 : r.gapsIn}, gaps_out = ${flat ? 0 : r.gapsOut}, border_size = ${flat ? 1 : r.border}, allow_tearing = ${g}, `
             + `col = { active_border = ${c(edge)}, inactive_border = ${c(s3)} } }, `
-            + `decoration = { rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn}, xray = ${termGlass} or require("variables").blurXray }, `
+            + `decoration = { dim_inactive = ${r.dim}, dim_strength = ${light ? 0.12 : 0.25}, rounding = ${flat ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn}, xray = ${termGlass} or require("variables").blurXray }, `
             + `shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
             + `group = { col = { border_active = ${c(edge)}, border_inactive = ${c(s3)}, border_locked_active = ${c(edge)}, border_locked_inactive = ${c(mute)} }, `
             + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `

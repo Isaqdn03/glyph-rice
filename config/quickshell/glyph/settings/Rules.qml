@@ -60,6 +60,8 @@ Singleton {
             property bool blur: true
             property bool shadow: true
             property bool motion: true
+            property bool brackets: false // local: corner brackets on the active window (focus/Focus.qml)
+            property bool dim: false     // local: the other windows dim (Theme.hyprLua)
             property bool spring: false  // local: springy windows and workspaces (hyprland/spring.lua)
             property bool ultra: false   // режим ultra (setMode 0): 60 Гц и без украшений поверх настроек
             property bool game: false    // игровой, как в caelestia: без анимаций, blur, теней, зазоров и скруглений, tearing (Theme.apply)
@@ -278,6 +280,7 @@ Singleton {
         return `${file("animations")}\n${store.spring ? file("spring") + "\n" : ""}hl.config({ animations = { enabled = ${moving} } })`;
     }
     function motion() { hypr(motionLua()); }
+    function focusLua() { return `if glyph_focus then glyph_focus(${store.brackets}) end`; } // local: hyprland/focus.lua
     readonly property var switches: [["alt+shift", "grp:alt_shift_toggle"], ["caps", "grp:caps_toggle"], ["ctrl+shift", "grp:ctrl_shift_toggle"], ["none", "compose:caps"]] // local: "none" — one layout, keep Alt+Shift free for apps
     function inputLua() {
         const s = store;

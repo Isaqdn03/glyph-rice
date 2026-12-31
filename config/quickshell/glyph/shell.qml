@@ -7,6 +7,7 @@ import "agents" // local
 import "bar"
 import "buds"
 import "deck"
+import "focus" // local
 import "glyph"
 import "home"
 import "note"
@@ -56,6 +57,7 @@ ShellRoot {
         onLoadFailed: Quickshell.execDetached(["notify-send", "-a", "Glyph", "Mirror unavailable", "Install qt6-multimedia and a backend (e.g. qt6-multimedia-ffmpeg)"])
     }
     LazyPanel { id: walls; url: "wall/Walls.qml" }
+    Focus {} // local: brackets on the active window
     Agents { id: agents } // local: Super+U agent usage card
     Top { id: top } // local: Super+B process manager (top/Top.qml)
 
@@ -99,7 +101,7 @@ ShellRoot {
     // своё заново одним батченым hyprctl eval. Ночник и hypridle — свои процессы, reload их не трогает
     function hypr(boot) {
         Rules.monitor();
-        Theme.hypr([Rules.inputLua(), Rules.motionLua(), Theme.hyprLua()].join("\n"));
+        Theme.hypr([Rules.inputLua(), Rules.motionLua(), Rules.focusLua(), Theme.hyprLua()].join("\n"));
         Theme.applyKitty(!!boot);
     }
     Connections {

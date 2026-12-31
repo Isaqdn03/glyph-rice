@@ -990,6 +990,8 @@ PanelWindow {
                                     Key { text: "shadow"; on: Rules.store.shadow; onHit: { Rules.store.shadow = !on; Theme.apply(); } }
                                     Key { text: "motion"; on: Rules.store.motion; onHit: { Rules.store.motion = !on; Rules.motion(); } }
                                     Key { text: "spring"; on: Rules.store.spring; onHit: { Rules.store.spring = !on; Rules.motion(); } }
+                                    Key { text: "brackets"; on: Rules.store.brackets; onHit: { Rules.store.brackets = !on; Rules.hypr(Rules.focusLua()); } }
+                                    Key { text: "dim others"; on: Rules.store.dim; onHit: { Rules.store.dim = !on; Theme.applyHypr(); } }
                                 }
                             }
                             // local: what game mode leaves alone (Rules.store.game*); dnd — only auto game mode sets it
